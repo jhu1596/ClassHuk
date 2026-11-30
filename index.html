@@ -151,14 +151,15 @@
 
         input[type="text"],
         input[type="password"],
+        input[type="date"],
         select,
         textarea {
             width: 100%;
-            padding: 10px 12px;
+            padding: 9px 12px;
             border: 2px solid #e2e8f0;
             border-radius: 8px;
             font-family: inherit;
-            font-size: 0.94em;
+            font-size: 0.93em;
             color: #1e293b;
             background: #fff;
         }
@@ -168,6 +169,21 @@
         textarea:focus {
             outline: none;
             border-color: #667eea;
+        }
+
+        input:disabled,
+        textarea:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        .date-inline {
+            width: auto !important;
+            min-width: 146px;
+            padding: 6px 10px !important;
+            font-size: 0.88em !important;
+            font-weight: 700;
         }
 
         /* 로그인 카드 */
@@ -258,7 +274,7 @@
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 12px;
+            gap: 10px;
         }
 
         .status-pills {
@@ -273,8 +289,13 @@
             color: #4b3bbd;
             padding: 6px 12px;
             border-radius: 999px;
-            font-size: 0.88em;
+            font-size: 0.87em;
             font-weight: 700;
+        }
+
+        .pill-leader {
+            background: #fef3c7;
+            color: #b45309;
         }
 
         /* 교실 자리 배치도 (조원 구성) */
@@ -364,7 +385,7 @@
 
         .seat-role {
             display: inline-block;
-            font-size: 0.76em;
+            font-size: 0.75em;
             font-weight: 700;
             padding: 2px 7px;
             border-radius: 999px;
@@ -387,7 +408,7 @@
         /* 관리자 2단 레이아웃 */
         .workspace-grid {
             display: grid;
-            grid-template-columns: 1fr 1.15fr;
+            grid-template-columns: 1.2fr 1fr;
             gap: 20px;
             align-items: start;
         }
@@ -412,6 +433,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 8px;
         }
 
         /* AI 채팅 영역 */
@@ -472,7 +494,7 @@
             white-space: nowrap;
         }
 
-        /* 질문 배정 박스 */
+        /* 질문 배정 박스 & 권한 알림 */
         .question-box {
             background: #eef1ff;
             border-left: 4px solid #667eea;
@@ -482,6 +504,17 @@
             font-size: 0.94em;
             font-weight: 600;
             color: #1e293b;
+        }
+
+        .notice-lock {
+            background: #fff1f2;
+            border-left: 4px solid #ff4757;
+            color: #be123c;
+            padding: 10px 14px;
+            border-radius: 8px;
+            margin-bottom: 14px;
+            font-size: 0.92em;
+            font-weight: 700;
         }
 
         /* 글 사이 이미지 삽입 가능한 리치 에디터 */
@@ -557,6 +590,166 @@
             flex-wrap: wrap;
             align-items: center;
             margin-top: 10px;
+        }
+
+        /* 동료 평가 별점 카드 */
+        .peer-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .peer-card {
+            background: #f8fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .peer-card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .star-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .star-btn {
+            background: none;
+            border: none;
+            font-size: 1.65em;
+            line-height: 1;
+            cursor: pointer;
+            color: #cbd5e1;
+            padding: 2px;
+            transition: transform 0.12s ease, color 0.12s ease;
+        }
+
+        .star-btn.active {
+            color: #f59e0b;
+        }
+
+        .star-btn:hover {
+            transform: scale(1.12);
+        }
+
+        .star-score-label {
+            font-size: 0.88em;
+            font-weight: 800;
+            color: #4b3bbd;
+            margin-left: 6px;
+        }
+
+        /* 관리자 날짜별 학생 기록 뷰어 */
+        .records-scroll {
+            max-height: 580px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .date-record-card {
+            background: #fff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
+            padding: 14px;
+        }
+
+        .date-record-head {
+            font-weight: 800;
+            color: #4b3bbd;
+            font-size: 0.96em;
+            border-bottom: 2px solid #eef1ff;
+            padding-bottom: 6px;
+            margin-bottom: 10px;
+        }
+
+        .rec-block {
+            margin-bottom: 10px;
+            font-size: 0.9em;
+            line-height: 1.55;
+        }
+
+        .rec-block:last-child {
+            margin-bottom: 0;
+        }
+
+        .rec-label {
+            display: inline-block;
+            font-size: 0.8em;
+            font-weight: 800;
+            color: #334155;
+            background: #f1f5f9;
+            padding: 2px 8px;
+            border-radius: 6px;
+            margin-bottom: 4px;
+        }
+
+        .rec-item {
+            background: #f8fafc;
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-top: 4px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        /* 관찰 기록 누적 목록 */
+        .obs-history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 290px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+
+        .obs-item {
+            background: #fff;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 10px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .obs-item-meta {
+            font-size: 0.82em;
+            font-weight: 700;
+            color: #4b3bbd;
+            margin-bottom: 4px;
+        }
+
+        .obs-item-note {
+            font-size: 0.91em;
+            color: #1e293b;
+            white-space: pre-wrap;
+        }
+
+        .row-del-btn {
+            background: #fee2e2;
+            color: #dc2626;
+            border: none;
+            border-radius: 6px;
+            width: 26px;
+            height: 26px;
+            font-weight: 800;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .row-del-btn:hover {
+            background: #fecaca;
         }
 
         /* 표 */
@@ -725,6 +918,7 @@
             <button class="btn btn-outline btn-sm" data-st-tab="groups">조원 구성</button>
             <button class="btn btn-outline btn-sm active" data-st-tab="work">수업 활동</button>
             <button class="btn btn-outline btn-sm" data-st-tab="question">질문 올리기</button>
+            <button class="btn btn-outline btn-sm" data-st-tab="peer">동료 평가</button>
         </div>
         <div class="side-nav-handle" title="메뉴">›</div>
     </div>
@@ -761,7 +955,7 @@
                 </div>
             </div>
 
-            <!-- 회원가입 폼 (상단 로그인/관리자 버튼 숨김) -->
+            <!-- 회원가입 폼 -->
             <div id="tabRegister" class="hidden">
                 <h2 style="font-size:1.15em; margin-bottom:14px;">회원가입</h2>
                 <div class="row-2">
@@ -811,9 +1005,10 @@
             <div class="card">
                 <div class="top-bar">
                     <div class="status-pills">
+                        <input type="date" id="stDate" class="date-inline st-date-sync" title="수업 날짜" />
                         <span class="pill" id="stInfoPill">30101 홍길동</span>
                         <span class="pill" id="stGroupPill">미배정</span>
-                        <span class="pill" id="stRolePill">역할: 질문 해결</span>
+                        <span class="pill" id="stRolePill">역할: 미배정</span>
                         <span class="pill" id="stAiCountPill">AI 0 / 7</span>
                     </div>
                     <button id="btnLogout" class="btn btn-danger btn-sm">로그아웃</button>
@@ -824,7 +1019,10 @@
             <div id="stGroupsTab" class="card hidden">
                 <h2>
                     <span>조원 구성</span>
-                    <button id="btnRefreshGroups" class="btn btn-outline btn-sm">새로고침</button>
+                    <span style="display:flex; gap:8px; align-items:center;">
+                        <input type="date" id="stGroupsDate" class="date-inline st-date-sync" />
+                        <button id="btnRefreshGroups" class="btn btn-outline btn-sm">새로고침</button>
+                    </span>
                 </h2>
                 <div class="classroom-stage">
                     <div class="chalkboard">칠 판</div>
@@ -834,7 +1032,10 @@
 
             <!-- 수업 활동 (상: AI 도우미 / 하: 활동 작성) -->
             <div id="stWorkTab" class="card">
-                <h2>수업 활동</h2>
+                <h2>
+                    <span>수업 활동</span>
+                    <input type="date" id="stWorkDate" class="date-inline st-date-sync" />
+                </h2>
                 <div class="workspace-stack">
                     <!-- 상단: 역할별 AI -->
                     <div class="panel-box">
@@ -876,9 +1077,15 @@
                 </div>
             </div>
 
-            <!-- 질문 올리기 -->
+            <!-- 질문 올리기 (조장 전용) -->
             <div id="stQuestionTab" class="card hidden">
-                <h2>질문 올리기</h2>
+                <h2>
+                    <span>질문 올리기</span>
+                    <input type="date" id="stQuestionDate" class="date-inline st-date-sync" />
+                </h2>
+                <div id="questionLockNotice" class="notice-lock hidden">
+                    조장(질문 해결)만 작성할 수 있습니다.
+                </div>
                 <div class="form-group">
                     <label for="qUnit">단원</label>
                     <input type="text" id="qUnit" placeholder="예: 화학 반응" />
@@ -893,6 +1100,15 @@
                 </div>
                 <button id="btnSubmitQuestion" class="btn btn-primary">올리기</button>
             </div>
+
+            <!-- 동료 평가 -->
+            <div id="stPeerTab" class="card hidden">
+                <h2>
+                    <span>동료 평가</span>
+                    <input type="date" id="stPeerDate" class="date-inline st-date-sync" />
+                </h2>
+                <div id="peerEvalList" class="peer-list"></div>
+            </div>
         </div>
 
         <!-- 3. 관리자 화면 -->
@@ -900,8 +1116,9 @@
             <div class="card">
                 <div class="top-bar">
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                        <input type="text" id="admYear" list="yearList" value="2026" style="width:120px;" />
-                        <input type="text" id="admClass" list="classList" placeholder="1 또는 1반" style="width:110px;" />
+                        <input type="date" id="admDate" class="date-inline" title="회차 날짜" />
+                        <input type="text" id="admYear" list="yearList" value="2026" style="width:110px;" />
+                        <input type="text" id="admClass" list="classList" placeholder="1 또는 1반" style="width:105px;" />
                         <button id="btnAdmLoad" class="btn btn-primary btn-sm">불러오기</button>
                         <span id="admCountPill" class="pill hidden">학생 0명</span>
                     </div>
@@ -914,14 +1131,13 @@
                 </div>
             </div>
 
-            <!-- 조 편성 -->
+            <!-- 조 편성 (슬라이드 생성 버튼 삭제) -->
             <div id="admGroupTab" class="card">
                 <h2>
                     <span>조 편성</span>
                     <span style="display:flex; gap:8px; flex-wrap:wrap;">
                         <button id="btnRotateRoles" class="btn btn-outline btn-sm">역할 순환</button>
                         <button id="btnShuffleGroups" class="btn btn-primary btn-sm">조원 순환</button>
-                        <button id="btnCreateSlides" class="btn btn-outline btn-sm">슬라이드 생성</button>
                     </span>
                 </h2>
                 <div class="table-box">
@@ -944,44 +1160,85 @@
 
             <!-- 관찰 기록 -->
             <div id="admObsTab" class="card hidden">
-                <h2>관찰 기록</h2>
-                <div class="table-box">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>학번</th>
-                                <th>이름</th>
-                                <th>수준</th>
-                                <th>특이사항</th>
-                                <th>저장</th>
-                            </tr>
-                        </thead>
-                        <tbody id="admObsBody">
-                            <tr><td colspan="5">반을 불러와 주세요.</td></tr>
-                        </tbody>
-                    </table>
+                <h2>
+                    <span>관찰 기록</span>
+                    <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <select id="obsStudentSelect" style="width:180px;"></select>
+                        <button id="btnObsLoadStudent" class="btn btn-outline btn-sm">기록 보기</button>
+                        <a id="obsDocLink" href="#" target="_blank" class="btn btn-outline btn-sm hidden" style="text-decoration:none;">문서 열기</a>
+                    </span>
+                </h2>
+                <div class="workspace-grid">
+                    <!-- 좌측: 학생 날짜별 전체 기록 -->
+                    <div class="panel-box">
+                        <div class="panel-title"><span>날짜별 학생 기록</span></div>
+                        <div id="obsStudentRecords" class="records-scroll">
+                            <div style="color:#64748b; padding:24px 0; text-align:center;">학생을 선택해 주세요.</div>
+                        </div>
+                    </div>
+
+                    <!-- 우측: 관찰 기록 다중 작성 + 누적 목록 -->
+                    <div class="panel-box">
+                        <div class="panel-title"><span>관찰 기록 작성</span></div>
+                        <div class="row-2">
+                            <div class="form-group">
+                                <label for="obsDateInput">날짜</label>
+                                <input type="date" id="obsDateInput" />
+                            </div>
+                            <div class="form-group">
+                                <label for="obsLevelInput">수준</label>
+                                <select id="obsLevelInput">
+                                    <option value="상">상</option>
+                                    <option value="중" selected>중</option>
+                                    <option value="하">하</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="obsNoteInput">특이사항</label>
+                            <textarea id="obsNoteInput" rows="3" placeholder="관찰 내용 입력"></textarea>
+                        </div>
+                        <button id="btnAddObs" class="btn btn-primary" style="width:100%;">관찰 추가</button>
+
+                        <div class="panel-title" style="margin-top:16px; margin-bottom:4px;">
+                            <span>작성된 관찰 기록</span>
+                        </div>
+                        <div id="obsHistoryList" class="obs-history-list">
+                            <div style="color:#64748b; font-size:0.88em; padding:10px 0;">기록 없음</div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
             <!-- 생기부 -->
             <div id="admSaengibuTab" class="card hidden">
-                <h2>생기부 작성</h2>
+                <h2>
+                    <span>생기부 작성</span>
+                    <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <select id="sbStudentSelect" style="width:180px;"></select>
+                        <button id="btnSbLoadStudent" class="btn btn-outline btn-sm">기록 보기</button>
+                        <a id="sbDocLink" href="#" target="_blank" class="btn btn-outline btn-sm hidden" style="text-decoration:none;">문서 열기</a>
+                    </span>
+                </h2>
                 <div class="workspace-grid">
-                    <div>
-                        <div class="form-group">
-                            <label for="sbStudentSelect">학생 선택</label>
-                            <select id="sbStudentSelect"></select>
+                    <!-- 좌측: 학생 날짜별 전체 기록 -->
+                    <div class="panel-box">
+                        <div class="panel-title"><span>날짜별 학생 기록</span></div>
+                        <div id="sbStudentRecords" class="records-scroll">
+                            <div style="color:#64748b; padding:24px 0; text-align:center;">학생을 선택해 주세요.</div>
                         </div>
-                        <div class="form-group">
-                            <label for="sbRubric">루브릭</label>
-                            <textarea id="sbRubric" rows="7" placeholder="평가 기준 입력"></textarea>
-                        </div>
-                        <button id="btnGenSaengibu" class="btn btn-primary" style="width:100%;">문구 생성</button>
                     </div>
-                    <div>
+
+                    <!-- 우측: 루브릭(선택) 및 문구 생성 -->
+                    <div class="panel-box">
+                        <div class="form-group">
+                            <label for="sbRubric">루브릭 (선택)</label>
+                            <textarea id="sbRubric" rows="5" placeholder="비워 두어도 학생 기록을 종합해 생성합니다."></textarea>
+                        </div>
+                        <button id="btnGenSaengibu" class="btn btn-primary" style="width:100%; margin-bottom:14px;">문구 생성</button>
                         <div class="form-group">
                             <label for="sbOutput">생성 결과</label>
-                            <textarea id="sbOutput" rows="11" placeholder="생성된 문구가 표시됩니다."></textarea>
+                            <textarea id="sbOutput" rows="10" placeholder="생성된 문구가 표시됩니다."></textarea>
                         </div>
                         <button id="btnCopySaengibu" class="btn btn-outline" style="width:100%;">복사</button>
                     </div>
@@ -1009,12 +1266,12 @@
                 로그인 아래 [회원가입]에서 학년도, 반, 학번, 이름, 비밀번호를 등록합니다.
             </div>
             <div class="help-step-box">
-                <strong>2. 왼쪽 메뉴 이동</strong><br />
-                화면 왼쪽 끝에 마우스를 올리면 [조원 구성], [수업 활동], [질문 올리기] 메뉴가 열립니다.
+                <strong>2. 날짜 확인 및 메뉴 이동</strong><br />
+                상단 날짜를 확인하고 왼쪽 끝 메뉴에서 [조원 구성], [수업 활동], [질문 올리기], [동료 평가]로 이동합니다.
             </div>
             <div class="help-step-box">
-                <strong>3. AI 협업 및 문서 전송</strong><br />
-                할당된 질문당 AI를 7번까지 활용할 수 있습니다. [반영]으로 가져온 뒤 글과 이미지를 편집해 [문서 전송]을 누릅니다.
+                <strong>3. 역할별 활동</strong><br />
+                AI는 질문당 7번 활용할 수 있습니다. [질문 올리기]는 조장(질문 해결)만 작성하며, [동료 평가]에서 조원에게 별점과 특이사항을 남깁니다.
             </div>
             <button id="btnHelpClose" class="btn btn-primary" style="width:100%; margin-top:12px;">닫기</button>
         </div>
