@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ClassHuk</title>
+    <title>(Huk.T) 조별 세미나 수업</title>
     <style>
         * {
             box-sizing: border-box;
@@ -181,6 +181,76 @@
             gap: 10px;
         }
 
+        .auth-sub-link-wrap {
+            text-align: center;
+            margin-top: 12px;
+        }
+
+        .text-link-gray {
+            background: none;
+            border: none;
+            padding: 2px 4px;
+            color: #64748b;
+            font-size: 0.84em;
+            font-family: inherit;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+
+        .text-link-gray:hover {
+            color: #334155;
+        }
+
+        /* 왼쪽 끝 숨김 호버 사이드바 (학생용) */
+        .side-hover-nav {
+            position: fixed;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%) translateX(calc(-100% + 18px));
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            transition: transform 0.25s ease;
+        }
+
+        .side-hover-nav:hover,
+        .side-hover-nav:focus-within {
+            transform: translateY(-50%) translateX(0);
+        }
+
+        .side-nav-panel {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(8px);
+            padding: 14px 12px;
+            border-radius: 0 14px 14px 0;
+            box-shadow: 4px 8px 24px rgba(0, 0, 0, 0.22);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-width: 126px;
+        }
+
+        .side-nav-panel .btn {
+            width: 100%;
+            justify-content: center;
+        }
+
+        .side-nav-handle {
+            width: 18px;
+            height: 68px;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 0 10px 10px 0;
+            box-shadow: 3px 4px 12px rgba(0, 0, 0, 0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #667eea;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+            user-select: none;
+        }
+
         /* 상단 상태바 */
         .top-bar {
             display: flex;
@@ -204,6 +274,106 @@
             border-radius: 999px;
             font-size: 0.88em;
             font-weight: 700;
+        }
+
+        /* 교실 자리 배치도 (조원 구성) */
+        .classroom-stage {
+            background: #f8fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 20px;
+        }
+
+        .chalkboard {
+            max-width: 360px;
+            margin: 0 auto 24px;
+            background: #1e4620;
+            color: #f8fafc;
+            border: 5px solid #9c6b3b;
+            border-radius: 8px;
+            text-align: center;
+            padding: 10px 16px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+        }
+
+        .classroom-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 18px;
+        }
+
+        .group-desk-pod {
+            background: #fff;
+            border: 2px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 14px;
+            box-shadow: 0 3px 8px rgba(15, 23, 42, 0.06);
+        }
+
+        .group-desk-pod.my-group {
+            border-color: #667eea;
+            background: #f5f7ff;
+            box-shadow: 0 6px 16px rgba(102, 126, 234, 0.2);
+        }
+
+        .pod-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #e2e8f0;
+            font-weight: 800;
+            color: #1e293b;
+        }
+
+        .pod-seats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+            gap: 8px;
+        }
+
+        .seat-card {
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 10px 8px;
+            text-align: center;
+        }
+
+        .seat-card.my-seat {
+            background: #667eea;
+            border-color: #4b3bbd;
+            color: #fff;
+        }
+
+        .seat-name {
+            font-weight: 800;
+            font-size: 0.96em;
+            margin-bottom: 3px;
+        }
+
+        .seat-id {
+            font-size: 0.78em;
+            opacity: 0.8;
+            margin-bottom: 4px;
+        }
+
+        .seat-role {
+            display: inline-block;
+            font-size: 0.76em;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: #eef1ff;
+            color: #4b3bbd;
+        }
+
+        .seat-card.my-seat .seat-role {
+            background: rgba(255, 255, 255, 0.22);
+            color: #fff;
         }
 
         /* 학생 작업 2단 레이아웃 */
@@ -473,16 +643,25 @@
     </style>
 </head>
 <body>
+    <!-- 학생용 왼쪽 끝 숨김 메뉴 (마우스 올리면 펼쳐짐) -->
+    <div id="studentSideNav" class="side-hover-nav hidden">
+        <div class="side-nav-panel">
+            <button class="btn btn-outline btn-sm" data-st-tab="groups">조원 구성</button>
+            <button class="btn btn-outline btn-sm active" data-st-tab="work">수업 활동</button>
+            <button class="btn btn-outline btn-sm" data-st-tab="question">질문 올리기</button>
+        </div>
+        <div class="side-nav-handle" title="메뉴">›</div>
+    </div>
+
     <div class="container">
         <div class="header">
-            <h1>ClassHuk</h1>
+            <h1>(Huk.T) 조별 세미나 수업</h1>
         </div>
 
         <!-- 1. 로그인 / 회원가입 / 관리자 -->
         <div id="authSection" class="card auth-wrap">
-            <div class="tab-bar">
+            <div class="tab-bar" id="authTopTabs">
                 <button class="btn btn-outline active" data-auth-tab="login">로그인</button>
-                <button class="btn btn-outline" data-auth-tab="register">회원가입</button>
                 <button class="btn btn-outline" data-auth-tab="admin">관리자</button>
             </div>
 
@@ -501,6 +680,9 @@
                     <input type="password" id="loginPw" placeholder="비밀번호" />
                 </div>
                 <button id="btnLogin" class="btn btn-primary" style="width:100%;">로그인</button>
+                <div class="auth-sub-link-wrap">
+                    <button type="button" id="btnGoRegister" class="text-link-gray">회원가입</button>
+                </div>
             </div>
 
             <!-- 회원가입 폼 -->
@@ -508,7 +690,7 @@
                 <div class="row-2">
                     <div class="form-group">
                         <label for="regYear">학년도</label>
-                        <input type="text" id="regYear" list="yearList" value="2026학년도" />
+                        <input type="text" id="regYear" list="yearList" value="2026" />
                         <datalist id="yearList"></datalist>
                     </div>
                     <div class="form-group">
@@ -532,6 +714,9 @@
                     <input type="password" id="regPw" placeholder="비밀번호 설정" />
                 </div>
                 <button id="btnRegister" class="btn btn-primary" style="width:100%;">가입하기</button>
+                <div class="auth-sub-link-wrap">
+                    <button type="button" id="btnBackToLogin" class="text-link-gray">로그인으로 돌아가기</button>
+                </div>
             </div>
 
             <!-- 관리자 로그인 -->
@@ -554,11 +739,19 @@
                         <span class="pill" id="stRolePill">역할: 질문 해결</span>
                         <span class="pill" id="stAiCountPill">AI 0 / 7</span>
                     </div>
-                    <div class="tab-bar" style="margin-bottom:0;">
-                        <button class="btn btn-outline btn-sm active" data-st-tab="work">수업 활동</button>
-                        <button class="btn btn-outline btn-sm" data-st-tab="question">질문 올리기</button>
-                        <button id="btnLogout" class="btn btn-danger btn-sm">로그아웃</button>
-                    </div>
+                    <button id="btnLogout" class="btn btn-danger btn-sm">로그아웃</button>
+                </div>
+            </div>
+
+            <!-- 조원 구성 (교실 자리 배치도) -->
+            <div id="stGroupsTab" class="card hidden">
+                <h2>
+                    <span>조원 구성</span>
+                    <button id="btnRefreshGroups" class="btn btn-outline btn-sm">새로고침</button>
+                </h2>
+                <div class="classroom-stage">
+                    <div class="chalkboard">칠 판</div>
+                    <div id="classroomGrid" class="classroom-grid"></div>
                 </div>
             </div>
 
@@ -626,9 +819,10 @@
             <div class="card">
                 <div class="top-bar">
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                        <input type="text" id="admYear" list="yearList" value="2026학년도" style="width:140px;" />
-                        <input type="text" id="admClass" list="classList" placeholder="예: 1반" style="width:110px;" />
+                        <input type="text" id="admYear" list="yearList" value="2026" style="width:120px;" />
+                        <input type="text" id="admClass" list="classList" placeholder="1 또는 1반" style="width:110px;" />
                         <button id="btnAdmLoad" class="btn btn-primary btn-sm">불러오기</button>
+                        <span id="admCountPill" class="pill hidden">학생 0명</span>
                     </div>
                     <div class="tab-bar" style="margin-bottom:0;">
                         <button class="btn btn-outline btn-sm active" data-adm-tab="group">조 편성</button>
@@ -731,15 +925,15 @@
             <h3>사용법</h3>
             <div class="help-step-box">
                 <strong>1. 가입 및 로그인</strong><br />
-                [회원가입]에서 학년도, 반, 학번, 이름, 비밀번호를 등록합니다.
+                로그인 아래 [회원가입]에서 학년도, 반, 학번, 이름, 비밀번호를 등록합니다.
             </div>
             <div class="help-step-box">
-                <strong>2. AI 협업 및 작성</strong><br />
-                AI에게 최대 7번 질문할 수 있습니다. [반영]을 눌러 글을 수정한 뒤 [문서 전송]을 누릅니다.
+                <strong>2. 왼쪽 메뉴 이동</strong><br />
+                화면 왼쪽 끝에 마우스를 올리면 [조원 구성], [수업 활동], [질문 올리기] 메뉴가 열립니다.
             </div>
             <div class="help-step-box">
-                <strong>3. 발표 및 질문 올리기</strong><br />
-                발표자는 [발표 녹음]으로 기록하고, 수업 끝에 [질문 올리기]로 다음 차시 질문을 남깁니다.
+                <strong>3. AI 협업 및 발표</strong><br />
+                AI에게 최대 7번 질문하고 [반영]으로 수정한 뒤 [문서 전송]을 누릅니다. 발표자는 [발표 녹음]을 사용합니다.
             </div>
             <button id="btnHelpClose" class="btn btn-primary" style="width:100%; margin-top:12px;">닫기</button>
         </div>
