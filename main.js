@@ -4,7 +4,7 @@
     // =========================================================================
     // ⭐ Google Apps Script 웹 앱 배포 URL을 입력하세요 ⭐
     // =========================================================================
-    var GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxfhC3vCnVqfy0sXn2_YVP_wstfO0XN757mUAzflVpbzQUZ0NkvmdDzOXBmcR2k5Znp/exec';
+    var GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwqmXHeCJx2ZF4L0T29LjPi-40o5GRndnATIjs52LmVmAxzWMRVYCxTRBhdt0wMeK8G/exec';
 
     // =========================================================================
     // 상태 변수
