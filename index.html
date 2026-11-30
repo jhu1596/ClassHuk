@@ -72,8 +72,9 @@
             padding: 10px 18px;
             border: none;
             border-radius: 8px;
-            font-size: 0.93em;
+            font-size: 0.93rem;
             font-weight: 700;
+            line-height: 1.25;
             cursor: pointer;
             transition: all 0.2s ease;
             font-family: inherit;
@@ -127,7 +128,8 @@
 
         .btn-sm {
             padding: 6px 12px;
-            font-size: 0.84em;
+            font-size: 0.84rem;
+            line-height: 1.25;
         }
 
         .tab-bar {
@@ -180,10 +182,20 @@
 
         .date-inline {
             width: auto !important;
-            min-width: 146px;
-            padding: 6px 10px !important;
-            font-size: 0.88em !important;
+            min-width: 140px;
+            padding: 5px 10px !important;
+            font-size: 0.84rem !important;
             font-weight: 700;
+            line-height: 1.25;
+        }
+
+        .card h2 select {
+            width: auto;
+            padding: 5px 10px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            line-height: 1.25;
+            border-radius: 8px;
         }
 
         /* 로그인 카드 */
@@ -294,8 +306,77 @@
         }
 
         .pill-leader {
+            background: #eef1ff;
+            color: #4b3bbd;
+        }
+
+        .leader-text {
+            color: #dc2626;
+            font-weight: 800;
+        }
+
+        /* 오늘의 대표 발표자 배너 및 배지 */
+        .rep-presenter-banner {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+            border: 2px solid #f59e0b;
+            border-radius: 12px;
+            padding: 11px 16px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 0.93rem;
+            color: #78350f;
+        }
+
+        .rep-presenter-banner.empty {
+            background: #f8fafc;
+            border-color: #e2e8f0;
+            color: #64748b;
+        }
+
+        .rep-banner-title {
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .rep-chip-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .rep-chip {
+            background: #fff;
+            border: 1.5px solid #f59e0b;
+            color: #92400e;
+            font-weight: 800;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.88rem;
+            box-shadow: 0 2px 6px rgba(245, 158, 11, 0.15);
+        }
+
+        .rep-badge {
+            display: inline-block;
             background: #fef3c7;
             color: #b45309;
+            border: 1px solid #f59e0b;
+            font-size: 0.75rem;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 999px;
+            margin-left: 4px;
+            vertical-align: middle;
+        }
+
+        tr.rep-row td {
+            background: #fffbeb;
         }
 
         /* 교실 자리 배치도 (조원 구성) */
@@ -394,8 +475,24 @@
         }
 
         .seat-card.my-seat .seat-role {
-            background: rgba(255, 255, 255, 0.22);
+            background: #ffffff;
+            color: #4b3bbd;
+        }
+
+        .seat-card.rep-seat {
+            border: 2px solid #f59e0b;
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+        }
+
+        .seat-rep-tag {
+            display: inline-block;
+            background: #f59e0b;
             color: #fff;
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 999px;
+            margin-bottom: 4px;
         }
 
         /* 학생 작업 상하 배치 */
@@ -1024,6 +1121,7 @@
                         <button id="btnRefreshGroups" class="btn btn-outline btn-sm">새로고침</button>
                     </span>
                 </h2>
+                <div id="stRepBanner" class="rep-presenter-banner empty">오늘의 대표 발표자: 추첨 전</div>
                 <div class="classroom-stage">
                     <div class="chalkboard">칠 판</div>
                     <div id="classroomGrid" class="classroom-grid"></div>
@@ -1084,19 +1182,15 @@
                     <input type="date" id="stQuestionDate" class="date-inline st-date-sync" />
                 </h2>
                 <div id="questionLockNotice" class="notice-lock hidden">
-                    조장(질문 해결)만 작성할 수 있습니다.
+                    조장(발표자)만 작성할 수 있습니다.
                 </div>
                 <div class="form-group">
                     <label for="qUnit">단원</label>
                     <input type="text" id="qUnit" placeholder="예: 화학 반응" />
                 </div>
                 <div class="form-group">
-                    <label for="qText1">질문 1</label>
+                    <label for="qText1">질문</label>
                     <textarea id="qText1" rows="3" placeholder="질문 입력"></textarea>
-                </div>
-                <div class="form-group">
-                    <label for="qText2">질문 2 (선택)</label>
-                    <textarea id="qText2" rows="3" placeholder="추가 질문 입력"></textarea>
                 </div>
                 <button id="btnSubmitQuestion" class="btn btn-primary">올리기</button>
             </div>
@@ -1131,15 +1225,20 @@
                 </div>
             </div>
 
-            <!-- 조 편성 (슬라이드 생성 버튼 삭제) -->
+            <!-- 조 편성 -->
             <div id="admGroupTab" class="card">
                 <h2>
                     <span>조 편성</span>
-                    <span style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <select id="repPickCount" title="대표 발표자 선발 인원">
+                            <option value="1" selected>1명</option>
+                        </select>
+                        <button id="btnPickRep" class="btn btn-outline btn-sm">🎲 대표 발표자 뽑기</button>
                         <button id="btnRotateRoles" class="btn btn-outline btn-sm">역할 순환</button>
                         <button id="btnShuffleGroups" class="btn btn-primary btn-sm">조원 순환</button>
                     </span>
                 </h2>
+                <div id="admRepBanner" class="rep-presenter-banner empty">오늘의 대표 발표자: 추첨 전</div>
                 <div class="table-box">
                     <table>
                         <thead>
@@ -1163,7 +1262,7 @@
                 <h2>
                     <span>관찰 기록</span>
                     <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                        <select id="obsStudentSelect" style="width:180px;"></select>
+                        <select id="obsStudentSelect" style="width:150px;"></select>
                         <button id="btnObsLoadStudent" class="btn btn-outline btn-sm">기록 보기</button>
                         <a id="obsDocLink" href="#" target="_blank" class="btn btn-outline btn-sm hidden" style="text-decoration:none;">문서 열기</a>
                     </span>
@@ -1215,7 +1314,7 @@
                 <h2>
                     <span>생기부 작성</span>
                     <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                        <select id="sbStudentSelect" style="width:180px;"></select>
+                        <select id="sbStudentSelect" style="width:150px;"></select>
                         <button id="btnSbLoadStudent" class="btn btn-outline btn-sm">기록 보기</button>
                         <a id="sbDocLink" href="#" target="_blank" class="btn btn-outline btn-sm hidden" style="text-decoration:none;">문서 열기</a>
                     </span>
@@ -1271,7 +1370,7 @@
             </div>
             <div class="help-step-box">
                 <strong>3. 역할별 활동</strong><br />
-                AI는 질문당 7번 활용할 수 있습니다. [질문 올리기]는 조장(질문 해결)만 작성하며, [동료 평가]에서 조원에게 별점과 특이사항을 남깁니다.
+                AI는 질문당 7번 활용할 수 있습니다. [질문 올리기]는 조장(발표자)만 작성하며, [동료 평가]에서 조원에게 별점과 특이사항을 남깁니다.
             </div>
             <button id="btnHelpClose" class="btn btn-primary" style="width:100%; margin-top:12px;">닫기</button>
         </div>
