@@ -4,13 +4,14 @@
     // =========================================================================
     // ⭐ Google Apps Script 웹 앱 배포 URL을 입력하세요 ⭐
     // =========================================================================
-    var GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbypCQOcAoeB1Sqg_5Vs17k2YarmNY1FwNyTgD02l_At-wfR9SD0k2zksphQ82UoZIYD/exec';
+    var GAS_WEB_APP_URL = '여기에_GAS_웹앱_URL_입력';
 
     // =========================================================================
     // 상태 변수
     // =========================================================================
     var currentStudent = null;
     var currentGroupInfo = null;
+    var classGroups = [];
     var maxAiCount = 7;
     var aiUsedCount = 0;
     var chatHistory = [];
@@ -25,12 +26,22 @@
     var yearMap = {};
 
     // =========================================================================
-    // 공통 API 호출 & 알림
+    // 공통 유틸 & 금칙어 필터
     // =========================================================================
     function showCustomAlert(title, message) {
         document.getElementById('customAlertTitle').textContent = title;
         document.getElementById('customAlertMessage').textContent = message;
         document.getElementById('customAlertOverlay').style.display = 'flex';
+    }
+
+    function hasBlockedWord(text) {
+        var cleaned = String(text || '').replace(/\s+/g, '').toLowerCase();
+        var patterns = [
+            /시발|씨발|ㅅㅂ|ㅆㅂ|병신|ㅂㅅ|개새|지랄|ㅈㄹ|미친놈|미친년|존나|ㅈㄴ|꺼져|닥쳐|새끼/,
+            /섹스|야동|음란|자위|성관계|보지|자지|딸딸이|성폭행|강간|포르노|19금/,
+            /대통령|국회의원|민주당|국민의힘|좌파|우파|빨갱이|탄핵|정권|여당|야당|선거운동/
+        ];
+        return patterns.some(function (re) { return re.test(cleaned); });
     }
 
     function callApi(payload) {
@@ -127,6 +138,7 @@
         }).then(function (data) {
             currentStudent = data.student;
             currentGroupInfo = data.groupInfo || { group: '', role: '질문 해결', assignedQuestion: '' };
+            classGroups = data.classGroups || [];
             maxAiCount = data.maxAiCount || 7;
             aiUsedCount = 0;
             chatHistory = [];
@@ -155,12 +167,18 @@
     }
 
     // =========================================================================
-    // 학생 화면
+    // 학생 화면 & 교실 자리 배치도 (조원 구성)
     // =========================================================================
-    function enterStudentView() {
-        document.getElementById('authSection').classList.add('hidden');
-        document.getElementById('studentSection').classList.remove('hidden');
+    function switchStudentTab(target) {
+        document.querySelectorAll('[data-st-tab]').forEach(function (b) {
+            b.classList.toggle('active', b.getAttribute('data-st-tab') === target);
+        });
+        document.getElementById('stGroupsTab').classList.toggle('hidden', target !== 'groups');
+        document.getElementById('stWorkTab').classList.toggle('hidden', target !== 'work');
+        document.getElementById('stQuestionTab').classList.toggle('hidden', target !== 'question');
+    }
 
+    function updateStudentHeaderPills() {
         document.getElementById('stInfoPill').textContent =
             currentStudent.studentId + ' ' + currentStudent.name;
         document.getElementById('stGroupPill').textContent =
@@ -171,6 +189,67 @@
             'AI 도우미 (' + (currentGroupInfo.role || '질문 해결') + ')';
         document.getElementById('assignedQuestionBox').textContent =
             currentGroupInfo.assignedQuestion || '배정된 질문 없음';
+    }
+
+    function renderClassroomLayout() {
+        var grid = document.getElementById('classroomGrid');
+        if (!classGroups || classGroups.length === 0) {
+            grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; color:#64748b; padding:32px 0;">아직 편성된 조가 없습니다.</div>';
+            return;
+        }
+
+        var byGroup = {};
+        classGroups.forEach(function (m) {
+            var g = String(m.group || '미배정');
+            if (!byGroup[g]) byGroup[g] = [];
+            byGroup[g].push(m);
+        });
+
+        var keys = Object.keys(byGroup).sort(function (a, b) { return Number(a) - Number(b); });
+        grid.innerHTML = keys.map(function (gKey) {
+            var members = byGroup[gKey];
+            var isMyGroup = currentGroupInfo && String(currentGroupInfo.group) === gKey;
+            var seatsHtml = members.map(function (m) {
+                var isMe = currentStudent && String(m.studentId) === String(currentStudent.studentId);
+                return '<div class="seat-card ' + (isMe ? 'my-seat' : '') + '">'
+                    + '<div class="seat-name">' + m.name + '</div>'
+                    + '<div class="seat-id">' + m.studentId + '</div>'
+                    + '<span class="seat-role">' + (m.role || '-') + '</span>'
+                    + '</div>';
+            }).join('');
+
+            return '<div class="group-desk-pod ' + (isMyGroup ? 'my-group' : '') + '">'
+                + '<div class="pod-header"><span>' + gKey + '조</span><span>' + members.length + '명</span></div>'
+                + '<div class="pod-seats">' + seatsHtml + '</div>'
+                + '</div>';
+        }).join('');
+    }
+
+    function refreshClassGroups() {
+        if (!currentStudent) return;
+        callApi({
+            action: 'getClassGroups',
+            year: currentStudent.year,
+            className: currentStudent.className,
+            studentId: currentStudent.studentId
+        }).then(function (data) {
+            currentGroupInfo = data.groupInfo || currentGroupInfo;
+            classGroups = data.classGroups || [];
+            updateStudentHeaderPills();
+            renderClassroomLayout();
+        }).catch(function (err) {
+            showCustomAlert('오류', err.message);
+        });
+    }
+
+    function enterStudentView() {
+        document.getElementById('authSection').classList.add('hidden');
+        document.getElementById('studentSection').classList.remove('hidden');
+        document.getElementById('studentSideNav').classList.remove('hidden');
+
+        updateStudentHeaderPills();
+        renderClassroomLayout();
+        switchStudentTab('work');
 
         document.getElementById('chatBox').innerHTML = '';
         document.getElementById('workEditor').value = '';
@@ -213,6 +292,10 @@
         var input = document.getElementById('aiInput');
         var text = input.value.trim();
         if (!text) return;
+        if (hasBlockedWord(text)) {
+            showCustomAlert('입력 제한', '욕설, 비속어, 정치적·성적 표현은 사용할 수 없습니다.');
+            return;
+        }
         if (aiUsedCount >= maxAiCount) {
             showCustomAlert('제한', '질문 횟수(7회)를 모두 사용했습니다.');
             return;
@@ -269,6 +352,10 @@
         var finalText = document.getElementById('workEditor').value.trim();
         if (!finalText && aiLogs.length === 0) {
             showCustomAlert('확인', '작성한 내용이 없습니다.');
+            return;
+        }
+        if (hasBlockedWord(finalText)) {
+            showCustomAlert('입력 제한', '욕설, 비속어, 정치적·성적 표현은 저장할 수 없습니다.');
             return;
         }
 
@@ -363,6 +450,11 @@
         var q1 = document.getElementById('qText1').value.trim();
         var q2 = document.getElementById('qText2').value.trim();
 
+        if (hasBlockedWord(unit) || hasBlockedWord(q1) || hasBlockedWord(q2)) {
+            showCustomAlert('입력 제한', '욕설, 비속어, 정치적·성적 표현은 등록할 수 없습니다.');
+            return;
+        }
+
         callApi({
             action: 'submitQuestion',
             student: currentStudent,
@@ -394,7 +486,11 @@
             className: className
         }).then(function (data) {
             adminStudents = data.students || [];
-            renderAdminGroups(data.currentGroups || []);
+            var pill = document.getElementById('admCountPill');
+            pill.textContent = '학생 ' + adminStudents.length + '명';
+            pill.classList.remove('hidden');
+
+            renderAdminGroups(data.currentGroups || [], adminStudents);
             renderAdminObs(adminStudents);
             renderSaengibuSelect(adminStudents);
         }).catch(function (err) {
@@ -402,21 +498,36 @@
         });
     }
 
-    function renderAdminGroups(groups) {
+    function renderAdminGroups(groups, students) {
         var tbody = document.getElementById('admGroupBody');
-        if (!groups.length) {
-            tbody.innerHTML = '<tr><td colspan="5">편성 기록이 없습니다.</td></tr>';
+        if (groups && groups.length > 0) {
+            tbody.innerHTML = groups.map(function (g) {
+                return '<tr>'
+                    + '<td><strong>' + g.group + '조</strong></td>'
+                    + '<td>' + g.studentId + '</td>'
+                    + '<td>' + g.name + '</td>'
+                    + '<td>' + g.role + '</td>'
+                    + '<td style="text-align:left;">' + (g.assignedQuestion || '-') + '</td>'
+                    + '</tr>';
+            }).join('');
             return;
         }
-        tbody.innerHTML = groups.map(function (g) {
-            return '<tr>'
-                + '<td><strong>' + g.group + '조</strong></td>'
-                + '<td>' + g.studentId + '</td>'
-                + '<td>' + g.name + '</td>'
-                + '<td>' + g.role + '</td>'
-                + '<td style="text-align:left;">' + (g.assignedQuestion || '-') + '</td>'
-                + '</tr>';
-        }).join('');
+
+        // 아직 조 편성 전이지만 가입된 학생이 있으면 명단을 미배정 상태로 표시
+        if (students && students.length > 0) {
+            tbody.innerHTML = students.map(function (s) {
+                return '<tr>'
+                    + '<td style="color:#64748b;">미배정</td>'
+                    + '<td>' + s.studentId + '</td>'
+                    + '<td>' + s.name + '</td>'
+                    + '<td style="color:#64748b;">-</td>'
+                    + '<td style="text-align:left; color:#64748b;">[조원 순환]을 눌러 편성하세요</td>'
+                    + '</tr>';
+            }).join('');
+            return;
+        }
+
+        tbody.innerHTML = '<tr><td colspan="5">등록된 학생이 없습니다.</td></tr>';
     }
 
     function renderAdminObs(students) {
@@ -452,7 +563,7 @@
             className: className,
             mode: mode
         }).then(function (data) {
-            renderAdminGroups(data.currentGroups || []);
+            renderAdminGroups(data.currentGroups || [], adminStudents);
             showCustomAlert('완료', '조 편성이 시트에 기록되었습니다.');
         }).catch(function (err) {
             showCustomAlert('오류', err.message);
@@ -481,8 +592,6 @@
             showCustomAlert('확인', '학생을 선택해 주세요.');
             return;
         }
-        st.year = document.getElementById('admYear').value.trim();
-        st.className = document.getElementById('admClass').value.trim();
 
         var btn = document.getElementById('btnGenSaengibu');
         btn.disabled = true;
@@ -515,6 +624,13 @@
             });
         });
 
+        document.getElementById('btnGoRegister').addEventListener('click', function () {
+            switchAuthTab('register');
+        });
+        document.getElementById('btnBackToLogin').addEventListener('click', function () {
+            switchAuthTab('login');
+        });
+
         document.getElementById('regYear').addEventListener('input', function (e) {
             updateClassDatalist(e.target.value.trim());
         });
@@ -526,21 +642,20 @@
         document.getElementById('btnLogin').addEventListener('click', handleLogin);
         document.getElementById('btnAdminLogin').addEventListener('click', handleAdminLogin);
 
-        // 학생 탭
+        // 학생 왼쪽 호버 메뉴
         document.querySelectorAll('[data-st-tab]').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                var target = btn.getAttribute('data-st-tab');
-                document.querySelectorAll('[data-st-tab]').forEach(function (b) {
-                    b.classList.toggle('active', b === btn);
-                });
-                document.getElementById('stWorkTab').classList.toggle('hidden', target !== 'work');
-                document.getElementById('stQuestionTab').classList.toggle('hidden', target !== 'question');
+                switchStudentTab(btn.getAttribute('data-st-tab'));
             });
         });
 
+        document.getElementById('btnRefreshGroups').addEventListener('click', refreshClassGroups);
+
         document.getElementById('btnLogout').addEventListener('click', function () {
             currentStudent = null;
+            classGroups = [];
             document.getElementById('studentSection').classList.add('hidden');
+            document.getElementById('studentSideNav').classList.add('hidden');
             document.getElementById('authSection').classList.remove('hidden');
         });
 
@@ -550,7 +665,6 @@
             if (e.key === 'Enter') sendAiQuestion();
         });
 
-        // 텍스트 복사·붙여넣기·드롭 차단
         var editor = document.getElementById('workEditor');
         ['paste', 'copy', 'cut', 'drop'].forEach(function (evt) {
             editor.addEventListener(evt, function (e) {
@@ -596,8 +710,8 @@
             var st = adminStudents[idx];
             callApi({
                 action: 'adminSaveObservation',
-                year: document.getElementById('admYear').value.trim(),
-                className: document.getElementById('admClass').value.trim(),
+                year: st.year,
+                className: st.className,
                 studentId: st.studentId,
                 name: st.name,
                 level: document.getElementById('obsLevel_' + idx).value,
