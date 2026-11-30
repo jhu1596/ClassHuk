@@ -4,7 +4,7 @@
     // =========================================================================
     // ⭐ Google Apps Script 웹 앱 배포 URL을 입력하세요 ⭐
     // =========================================================================
-    var GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbx-PB8wtm-kWs1bfGCDegB0r1fyOYho4Nl7EH-es5QK-VGpre0xShr-Sg5Wb9BsODdK/exec';
+    var GAS_WEB_APP_URL = '여기에_GAS_웹앱_URL_입력';
 
     // =========================================================================
     // 상태 변수
@@ -15,8 +15,7 @@
     var maxAiCount = 7;
     var aiUsedCount = 0;
     var chatHistory = [];
-    var aiLogs = [];
-    var attachedMedia = null;
+    var savedRange = null;
 
     var mediaRecorder = null;
     var audioChunks = [];
@@ -92,6 +91,10 @@
     // 인증 (로그인 / 회원가입 / 관리자)
     // =========================================================================
     function switchAuthTab(tab) {
+        var topTabs = document.getElementById('authTopTabs');
+        // 회원가입 페이지에서는 상단 로그인/관리자 버튼 숨김
+        topTabs.classList.toggle('hidden', tab === 'register');
+
         document.querySelectorAll('[data-auth-tab]').forEach(function (btn) {
             btn.classList.toggle('active', btn.getAttribute('data-auth-tab') === tab);
         });
@@ -140,10 +143,18 @@
             currentGroupInfo = data.groupInfo || { group: '', role: '질문 해결', assignedQuestion: '' };
             classGroups = data.classGroups || [];
             maxAiCount = data.maxAiCount || 7;
-            aiUsedCount = 0;
+            aiUsedCount = Number(data.aiUsedCount || 0);
+
+            // 시트에 저장된 기존 AI 대화 내역 복원
             chatHistory = [];
-            aiLogs = [];
-            attachedMedia = null;
+            var savedLogs = data.savedAiLogs || [];
+            document.getElementById('chatBox').innerHTML = '';
+            savedLogs.forEach(function (item) {
+                chatHistory.push({ role: 'user', parts: [{ text: item.q }] });
+                chatHistory.push({ role: 'model', parts: [{ text: item.a }] });
+                appendChatMessage('user', item.q);
+                appendChatMessage('ai', item.a);
+            });
 
             enterStudentView();
         }).catch(function (err) {
@@ -235,7 +246,20 @@
         }).then(function (data) {
             currentGroupInfo = data.groupInfo || currentGroupInfo;
             classGroups = data.classGroups || [];
+            aiUsedCount = Number(data.aiUsedCount || 0);
+
+            chatHistory = [];
+            var savedLogs = data.savedAiLogs || [];
+            document.getElementById('chatBox').innerHTML = '';
+            savedLogs.forEach(function (item) {
+                chatHistory.push({ role: 'user', parts: [{ text: item.q }] });
+                chatHistory.push({ role: 'model', parts: [{ text: item.a }] });
+                appendChatMessage('user', item.q);
+                appendChatMessage('ai', item.a);
+            });
+
             updateStudentHeaderPills();
+            updateAiCountUI();
             renderClassroomLayout();
         }).catch(function (err) {
             showCustomAlert('오류', err.message);
@@ -251,9 +275,8 @@
         renderClassroomLayout();
         switchStudentTab('work');
 
-        document.getElementById('chatBox').innerHTML = '';
-        document.getElementById('workEditor').value = '';
-        document.getElementById('mediaFileName').textContent = '';
+        document.getElementById('workEditor').innerHTML = '';
+        savedRange = null;
         updateAiCountUI();
     }
 
@@ -264,6 +287,203 @@
         document.getElementById('btnAiSend').disabled = remain <= 0;
     }
 
+    // =========================================================================
+    // 리치 에디터 (글 사이 다중 이미지 삽입 & 블록 파싱)
+    // =========================================================================
+    function saveEditorSelection() {
+        var editor = document.getElementById('workEditor');
+        var sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+            var range = sel.getRangeAt(0);
+            if (editor.contains(range.commonAncestorContainer)) {
+                savedRange = range.cloneRange();
+            }
+        }
+    }
+
+    function insertNodeAtCursor(node) {
+        var editor = document.getElementById('workEditor');
+        editor.focus();
+        var sel = window.getSelection();
+        var range = null;
+
+        if (savedRange && editor.contains(savedRange.commonAncestorContainer)) {
+            range = savedRange.cloneRange();
+        } else if (sel && sel.rangeCount > 0 && editor.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+            range = sel.getRangeAt(0);
+        } else {
+            range = document.createRange();
+            range.selectNodeContents(editor);
+            range.collapse(false);
+        }
+
+        range.deleteContents();
+        range.insertNode(node);
+
+        // 이미지/텍스트 삽입 후 커서를 그 뒤로 이동
+        var afterBr = document.createElement('div');
+        afterBr.innerHTML = '<br>';
+        node.parentNode.insertBefore(afterBr, node.nextSibling);
+
+        var newRange = document.createRange();
+        newRange.setStart(afterBr, 0);
+        newRange.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(newRange);
+        savedRange = newRange.cloneRange();
+    }
+
+    function appendTextToEditor(text) {
+        var editor = document.getElementById('workEditor');
+        var div = document.createElement('div');
+        div.textContent = text;
+        editor.appendChild(div);
+        var br = document.createElement('div');
+        br.innerHTML = '<br>';
+        editor.appendChild(br);
+        editor.scrollTop = editor.scrollHeight;
+    }
+
+    function compressImageFile(file) {
+        return new Promise(function (resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function (ev) {
+                var img = new Image();
+                img.onload = function () {
+                    var maxW = 1000;
+                    var w = img.width;
+                    var h = img.height;
+                    if (w > maxW) {
+                        h = Math.round(h * (maxW / w));
+                        w = maxW;
+                    }
+                    var canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    var ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    var dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+                    resolve({
+                        name: file.name,
+                        mimeType: 'image/jpeg',
+                        dataUrl: dataUrl,
+                        base64: dataUrl.split(',')[1]
+                    });
+                };
+                img.onerror = function () { reject(new Error('이미지 로드 실패')); };
+                img.src = ev.target.result;
+            };
+            reader.onerror = function () { reject(new Error('파일 읽기 실패')); };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    function createEditorImageBlock(imgObj) {
+        var wrap = document.createElement('div');
+        wrap.className = 'editor-img-block';
+        wrap.setAttribute('contenteditable', 'false');
+        wrap.setAttribute('data-img-name', imgObj.name);
+        wrap.setAttribute('data-img-mime', imgObj.mimeType);
+        wrap.setAttribute('data-img-base64', imgObj.base64);
+
+        var img = document.createElement('img');
+        img.src = imgObj.dataUrl;
+        img.alt = imgObj.name;
+
+        var delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'editor-img-del';
+        delBtn.textContent = '×';
+        delBtn.title = '이미지 삭제';
+        delBtn.addEventListener('click', function () {
+            wrap.remove();
+        });
+
+        wrap.appendChild(img);
+        wrap.appendChild(delBtn);
+        return wrap;
+    }
+
+    function handleImageFiles(e) {
+        var files = Array.prototype.slice.call(e.target.files || []);
+        if (!files.length) return;
+
+        var promiseChain = Promise.resolve();
+        files.forEach(function (file) {
+            if (!file.type || file.type.indexOf('image/') !== 0) return;
+            promiseChain = promiseChain.then(function () {
+                return compressImageFile(file).then(function (imgObj) {
+                    var block = createEditorImageBlock(imgObj);
+                    insertNodeAtCursor(block);
+                });
+            });
+        });
+
+        promiseChain.catch(function (err) {
+            showCustomAlert('이미지 오류', err.message);
+        }).then(function () {
+            e.target.value = '';
+        });
+    }
+
+    function extractEditorBlocks() {
+        var editor = document.getElementById('workEditor');
+        var blocks = [];
+        var textBuffer = '';
+
+        function flushText() {
+            var cleaned = textBuffer.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+            if (cleaned) {
+                blocks.push({ type: 'text', text: cleaned });
+            }
+            textBuffer = '';
+        }
+
+        function walk(node) {
+            if (node.nodeType === 3) {
+                textBuffer += node.nodeValue;
+                return;
+            }
+            if (node.nodeType !== 1) return;
+
+            if (node.classList && node.classList.contains('editor-img-block')) {
+                flushText();
+                blocks.push({
+                    type: 'image',
+                    name: node.getAttribute('data-img-name') || 'image.jpg',
+                    mimeType: node.getAttribute('data-img-mime') || 'image/jpeg',
+                    data: node.getAttribute('data-img-base64') || ''
+                });
+                return;
+            }
+
+            if (node.tagName === 'BR') {
+                textBuffer += '\n';
+                return;
+            }
+
+            var isBlock = (node.tagName === 'DIV' || node.tagName === 'P');
+            if (isBlock && textBuffer && textBuffer.slice(-1) !== '\n') {
+                textBuffer += '\n';
+            }
+
+            for (var i = 0; i < node.childNodes.length; i++) {
+                walk(node.childNodes[i]);
+            }
+
+            if (isBlock && textBuffer && textBuffer.slice(-1) !== '\n') {
+                textBuffer += '\n';
+            }
+        }
+
+        walk(editor);
+        flushText();
+        return blocks;
+    }
+
+    // =========================================================================
+    // AI 채팅 및 문서 전송
+    // =========================================================================
     function appendChatMessage(sender, text) {
         var box = document.getElementById('chatBox');
         var div = document.createElement('div');
@@ -277,8 +497,7 @@
             btn.className = 'btn btn-outline btn-sm';
             btn.textContent = '반영';
             btn.addEventListener('click', function () {
-                var editor = document.getElementById('workEditor');
-                editor.value = editor.value ? (editor.value + '\n\n' + text) : text;
+                appendTextToEditor(text);
             });
             wrap.appendChild(btn);
             div.appendChild(wrap);
@@ -297,7 +516,7 @@
             return;
         }
         if (aiUsedCount >= maxAiCount) {
-            showCustomAlert('제한', '질문 횟수(7회)를 모두 사용했습니다.');
+            showCustomAlert('제한', '이 질문에 대한 AI 사용 횟수(7회)를 모두 사용했습니다.');
             return;
         }
 
@@ -307,20 +526,21 @@
 
         var btn = document.getElementById('btnAiSend');
         btn.disabled = true;
-        btn.textContent = '...';
+        btn.textContent = '답변 중';
 
         callApi({
             action: 'aiChat',
+            student: currentStudent,
             role: currentGroupInfo.role,
-            chatHistory: chatHistory,
-            usedCount: aiUsedCount
+            assignedQuestion: currentGroupInfo.assignedQuestion,
+            chatHistory: chatHistory
         }).then(function (data) {
-            aiUsedCount = data.usedCount;
+            aiUsedCount = Number(data.usedCount || (aiUsedCount + 1));
             chatHistory.push({ role: 'model', parts: [{ text: data.text }] });
-            aiLogs.push({ q: text, a: data.text });
             appendChatMessage('ai', data.text);
             updateAiCountUI();
         }).catch(function (err) {
+            chatHistory.pop();
             showCustomAlert('AI 오류', err.message);
         }).then(function () {
             btn.textContent = '전송';
@@ -328,40 +548,26 @@
         });
     }
 
-    function handleMediaSelect(e) {
-        var file = e.target.files[0];
-        if (!file) return;
-        if (file.size > 15 * 1024 * 1024) {
-            showCustomAlert('용량 초과', '15MB 이하 파일만 첨부할 수 있습니다.');
-            e.target.value = '';
-            return;
-        }
-        var reader = new FileReader();
-        reader.onload = function (ev) {
-            attachedMedia = {
-                name: file.name,
-                mimeType: file.type || 'application/octet-stream',
-                data: ev.target.result.split(',')[1]
-            };
-            document.getElementById('mediaFileName').textContent = file.name;
-        };
-        reader.readAsDataURL(file);
-    }
-
     function handleSubmitWork() {
-        var finalText = document.getElementById('workEditor').value.trim();
-        if (!finalText && aiLogs.length === 0) {
+        var blocks = extractEditorBlocks();
+        if (blocks.length === 0) {
             showCustomAlert('확인', '작성한 내용이 없습니다.');
             return;
         }
-        if (hasBlockedWord(finalText)) {
+
+        var plainText = blocks
+            .filter(function (b) { return b.type === 'text'; })
+            .map(function (b) { return b.text; })
+            .join('\n');
+
+        if (hasBlockedWord(plainText)) {
             showCustomAlert('입력 제한', '욕설, 비속어, 정치적·성적 표현은 저장할 수 없습니다.');
             return;
         }
 
         var btn = document.getElementById('btnSubmitWork');
         btn.disabled = true;
-        btn.textContent = '저장 중...';
+        btn.textContent = '전송 중...';
 
         callApi({
             action: 'submitWork',
@@ -369,14 +575,10 @@
             group: currentGroupInfo.group,
             role: currentGroupInfo.role,
             assignedQuestion: currentGroupInfo.assignedQuestion,
-            aiLogs: aiLogs,
-            finalText: finalText,
-            attachment: attachedMedia
+            blocks: blocks,
+            finalText: plainText
         }).then(function () {
-            showCustomAlert('저장 완료', '구글 문서에 기록되었습니다.');
-            attachedMedia = null;
-            document.getElementById('mediaFileName').textContent = '';
-            document.getElementById('mediaInput').value = '';
+            showCustomAlert('전송 완료', '작성한 최종 내용이 구글 문서에 기록되었습니다.');
         }).catch(function (err) {
             showCustomAlert('저장 실패', err.message);
         }).then(function () {
@@ -420,9 +622,8 @@
                         audioBase64: base64
                     }).then(function (data) {
                         showCustomAlert('발표 저장 완료', '음성과 텍스트가 문서에 기록되었습니다.');
-                        var editor = document.getElementById('workEditor');
                         if (data.transcript) {
-                            editor.value = editor.value ? (editor.value + '\n\n[발표]\n' + data.transcript) : data.transcript;
+                            appendTextToEditor('[발표]\n' + data.transcript);
                         }
                     }).catch(function (err) {
                         showCustomAlert('저장 실패', err.message);
@@ -513,7 +714,6 @@
             return;
         }
 
-        // 아직 조 편성 전이지만 가입된 학생이 있으면 명단을 미배정 상태로 표시
         if (students && students.length > 0) {
             tbody.innerHTML = students.map(function (s) {
                 return '<tr>'
@@ -657,15 +857,19 @@
             document.getElementById('studentSection').classList.add('hidden');
             document.getElementById('studentSideNav').classList.add('hidden');
             document.getElementById('authSection').classList.remove('hidden');
+            switchAuthTab('login');
         });
 
-        // AI 및 작성 영역
+        // AI 및 리치 에디터
         document.getElementById('btnAiSend').addEventListener('click', sendAiQuestion);
         document.getElementById('aiInput').addEventListener('keypress', function (e) {
             if (e.key === 'Enter') sendAiQuestion();
         });
 
         var editor = document.getElementById('workEditor');
+        ['keyup', 'mouseup', 'input', 'focus'].forEach(function (evt) {
+            editor.addEventListener(evt, saveEditorSelection);
+        });
         ['paste', 'copy', 'cut', 'drop'].forEach(function (evt) {
             editor.addEventListener(evt, function (e) {
                 e.preventDefault();
@@ -673,10 +877,10 @@
             });
         });
 
-        document.getElementById('btnAttachMedia').addEventListener('click', function () {
-            document.getElementById('mediaInput').click();
+        document.getElementById('btnAttachImage').addEventListener('click', function () {
+            document.getElementById('imageInput').click();
         });
-        document.getElementById('mediaInput').addEventListener('change', handleMediaSelect);
+        document.getElementById('imageInput').addEventListener('change', handleImageFiles);
         document.getElementById('btnRecToggle').addEventListener('click', toggleRecording);
         document.getElementById('btnSubmitWork').addEventListener('click', handleSubmitWork);
         document.getElementById('btnSubmitQuestion').addEventListener('click', handleSubmitQuestion);
@@ -697,6 +901,7 @@
         document.getElementById('btnAdminLogout').addEventListener('click', function () {
             document.getElementById('adminSection').classList.add('hidden');
             document.getElementById('authSection').classList.remove('hidden');
+            switchAuthTab('login');
         });
         document.getElementById('btnAdmLoad').addEventListener('click', loadAdminClassData);
         document.getElementById('btnRotateRoles').addEventListener('click', function () { assignGroups('rotate'); });
