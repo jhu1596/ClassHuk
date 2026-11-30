@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>(Huk.T) 조별 세미나 수업</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>ClassHuk</title>
     <style>
         * {
             box-sizing: border-box;
@@ -385,20 +388,6 @@
             border: 2px solid #e2e8f0;
             border-radius: 14px;
             padding: 20px;
-        }
-
-        .chalkboard {
-            max-width: 360px;
-            margin: 0 auto 24px;
-            background: #1e4620;
-            color: #f8fafc;
-            border: 5px solid #9c6b3b;
-            border-radius: 8px;
-            text-align: center;
-            padding: 10px 16px;
-            font-weight: 800;
-            letter-spacing: 2px;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
         }
 
         .classroom-grid {
@@ -989,6 +978,7 @@
             font-size: 0.94em;
             color: #555;
             line-height: 1.5;
+            white-space: pre-line;
         }
 
         .custom-alert-footer {
@@ -1022,7 +1012,7 @@
 
     <div class="container">
         <div class="header">
-            <h1>(Huk.T) 조별 세미나 수업</h1>
+            <h1>ClassHuk</h1>
         </div>
 
         <!-- 1. 로그인 / 회원가입 / 관리자 -->
@@ -1063,7 +1053,7 @@
                     </div>
                     <div class="form-group">
                         <label for="regClass">반</label>
-                        <input type="text" id="regClass" list="classList" placeholder="예: 1반" />
+                        <input type="text" id="regClass" list="classList" inputmode="numeric" pattern="[0-9]*" placeholder="예: 1" />
                         <datalist id="classList"></datalist>
                     </div>
                 </div>
@@ -1079,7 +1069,7 @@
                 </div>
                 <div class="form-group">
                     <label for="regPw">비밀번호</label>
-                    <input type="password" id="regPw" placeholder="비밀번호 설정" />
+                    <input type="password" id="regPw" minlength="4" placeholder="비밀번호 설정 (4자리 이상)" />
                 </div>
                 <button id="btnRegister" class="btn btn-primary" style="width:100%;">가입하기</button>
                 <div class="auth-sub-link-wrap">
@@ -1123,7 +1113,6 @@
                 </h2>
                 <div id="stRepBanner" class="rep-presenter-banner empty">오늘의 대표 발표자: 추첨 전</div>
                 <div class="classroom-stage">
-                    <div class="chalkboard">칠 판</div>
                     <div id="classroomGrid" class="classroom-grid"></div>
                 </div>
             </div>
@@ -1212,7 +1201,7 @@
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                         <input type="date" id="admDate" class="date-inline" title="회차 날짜" />
                         <input type="text" id="admYear" list="yearList" value="2026" style="width:110px;" />
-                        <input type="text" id="admClass" list="classList" placeholder="1 또는 1반" style="width:105px;" />
+                        <input type="text" id="admClass" list="classList" inputmode="numeric" pattern="[0-9]*" placeholder="예: 1" style="width:95px;" />
                         <button id="btnAdmLoad" class="btn btn-primary btn-sm">불러오기</button>
                         <span id="admCountPill" class="pill hidden">학생 0명</span>
                     </div>
@@ -1362,7 +1351,7 @@
             <h3>사용법</h3>
             <div class="help-step-box">
                 <strong>1. 가입 및 로그인</strong><br />
-                로그인 아래 [회원가입]에서 학년도, 반, 학번, 이름, 비밀번호를 등록합니다.
+                로그인 아래 [회원가입]에서 학년도, 반(숫자만), 학번, 이름, 비밀번호(4자리 이상)를 등록합니다.
             </div>
             <div class="help-step-box">
                 <strong>2. 날짜 확인 및 메뉴 이동</strong><br />
@@ -1387,6 +1376,6 @@
         </div>
     </div>
 
-    <script src="./main.js"></script>
+    <script src="./main.js?v=20261201_2"></script>
 </body>
 </html>
