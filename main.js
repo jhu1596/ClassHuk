@@ -4,7 +4,7 @@
     // =========================================================================
     // ⭐ Google Apps Script 웹 앱 배포 URL을 입력하세요 ⭐
     // =========================================================================
-    var GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwwMz-0wzWo_9Nt15RvplSiYXHfnMozr57_kaF-DtlzyS23VhwDlRmu_Wm_mUd5hgy8/exec';
+    var GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxx4sYH8WB9TZxJUnLWsZvDNb0FrJN_MF5W_cpo8q8vJJa7OYoMwbHv8ih0EfpcIhv6/exec';
 
     // =========================================================================
     // 상태 변수
@@ -12,6 +12,7 @@
     var currentStudent = null;
     var currentGroupInfo = null;
     var classGroups = [];
+    var classRepPresenters = [];
     var myPeerEvals = {};
     var peerStarDraft = {};
     var activeStudentDate = '';
@@ -25,6 +26,8 @@
     var isRecording = false;
 
     var adminStudents = [];
+    var adminCurrentGroups = [];
+    var adminRepPresenters = [];
     var yearMap = {};
 
     // =========================================================================
@@ -47,12 +50,46 @@
     }
 
     function isLeaderRole(role) {
-        return role === '질문 해결' || role === '질문 해결(발표)';
+        var r = String(role || '').trim();
+        return r === '발표자' || r === '질문 해결(발표)';
     }
 
     function formatRoleDisplay(role) {
         if (!role) return '미배정';
         return isLeaderRole(role) ? (role + ' · 조장') : role;
+    }
+
+    function formatRoleHtml(role) {
+        if (!role) return '미배정';
+        if (isLeaderRole(role)) {
+            return escapeHtml(role) + ' · <span class="leader-text">조장</span>';
+        }
+        return escapeHtml(role);
+    }
+
+    function isRepPresenter(repList, studentId) {
+        if (!repList || !repList.length) return false;
+        var target = String(studentId || '').trim();
+        return repList.some(function (r) {
+            return String(r.studentId || '').trim() === target;
+        });
+    }
+
+    function renderRepBanner(bannerId, repList, emptyMsg) {
+        var el = document.getElementById(bannerId);
+        if (!el) return;
+        if (!repList || repList.length === 0) {
+            el.className = 'rep-presenter-banner empty';
+            el.textContent = emptyMsg || '오늘의 대표 발표자: 추첨 전';
+            return;
+        }
+        el.className = 'rep-presenter-banner';
+        var chips = repList.map(function (r) {
+            return '<span class="rep-chip">👑 ' + escapeHtml(r.group) + '조 · '
+                + escapeHtml(r.studentId) + ' ' + escapeHtml(r.name) + '</span>';
+        }).join('');
+        el.innerHTML = '<span class="rep-banner-title">🎉 오늘의 대표 발표자 (' + repList.length + '명)</span>'
+            + '<div class="rep-chip-list">' + chips + '</div>';
     }
 
     function showCustomAlert(title, message) {
@@ -176,6 +213,7 @@
         syncStudentDateInputs(data.activeDate || activeStudentDate);
         currentGroupInfo = data.groupInfo || { date: activeStudentDate, group: '', role: '', assignedQuestion: '' };
         classGroups = data.classGroups || [];
+        classRepPresenters = data.repPresenters || [];
         myPeerEvals = data.myPeerEvals || {};
         peerStarDraft = {};
         aiUsedCount = Number(data.aiUsedCount || 0);
@@ -252,11 +290,10 @@
             currentGroupInfo.group ? (currentGroupInfo.group + '조') : '미배정';
 
         var rolePill = document.getElementById('stRolePill');
-        rolePill.textContent = '역할: ' + formatRoleDisplay(currentGroupInfo.role);
+        rolePill.innerHTML = '역할: ' + formatRoleHtml(currentGroupInfo.role);
         rolePill.classList.toggle('pill-leader', isLeaderRole(currentGroupInfo.role));
 
-        document.getElementById('aiPanelTitle').textContent =
-            'AI 도우미 (' + (currentGroupInfo.role || '미배정') + ')';
+        document.getElementById('aiPanelTitle').textContent = 'AI 도우미';
         document.getElementById('assignedQuestionBox').textContent =
             currentGroupInfo.assignedQuestion || '배정된 질문 없음';
     }
@@ -266,11 +303,12 @@
         document.getElementById('questionLockNotice').classList.toggle('hidden', allowed);
         document.getElementById('qUnit').disabled = !allowed;
         document.getElementById('qText1').disabled = !allowed;
-        document.getElementById('qText2').disabled = !allowed;
         document.getElementById('btnSubmitQuestion').disabled = !allowed;
     }
 
     function renderClassroomLayout() {
+        renderRepBanner('stRepBanner', classRepPresenters, '오늘의 대표 발표자: 아직 추첨되지 않았습니다.');
+
         var grid = document.getElementById('classroomGrid');
         if (!classGroups || classGroups.length === 0) {
             grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; color:#64748b; padding:32px 0;">해당 날짜에 편성된 조가 없습니다.</div>';
@@ -290,10 +328,14 @@
             var isMyGroup = currentGroupInfo && String(currentGroupInfo.group) === gKey;
             var seatsHtml = members.map(function (m) {
                 var isMe = currentStudent && String(m.studentId) === String(currentStudent.studentId);
-                return '<div class="seat-card ' + (isMe ? 'my-seat' : '') + '">'
+                var isRep = isRepPresenter(classRepPresenters, m.studentId);
+                var cardClasses = 'seat-card' + (isMe ? ' my-seat' : '') + (isRep ? ' rep-seat' : '');
+                var repTagHtml = isRep ? '<div class="seat-rep-tag">👑 대표 발표자</div>' : '';
+                return '<div class="' + cardClasses + '">'
+                    + repTagHtml
                     + '<div class="seat-name">' + escapeHtml(m.name) + '</div>'
                     + '<div class="seat-id">' + escapeHtml(m.studentId) + '</div>'
-                    + '<span class="seat-role">' + escapeHtml(formatRoleDisplay(m.role)) + '</span>'
+                    + '<span class="seat-role">' + formatRoleHtml(m.role) + '</span>'
                     + '</div>';
             }).join('');
 
@@ -338,7 +380,7 @@
             return '<div class="peer-card">'
                 + '<div class="peer-card-head">'
                 + '  <div><strong>' + escapeHtml(m.studentId) + ' ' + escapeHtml(m.name) + '</strong> '
-                + '  <span class="pill">' + escapeHtml(formatRoleDisplay(m.role)) + '</span> ' + statusPill + '</div>'
+                + '  <span class="pill">' + formatRoleHtml(m.role) + '</span> ' + statusPill + '</div>'
                 + '  <div class="star-group">' + starsHtml
                 + '    <span class="star-score-label" id="starLabel_' + escapeHtml(m.studentId) + '">' + rating + ' / 5</span>'
                 + '  </div>'
@@ -756,15 +798,19 @@
 
     function handleSubmitQuestion() {
         if (!isLeaderRole(currentGroupInfo && currentGroupInfo.role)) {
-            showCustomAlert('권한 제한', '조장(질문 해결)만 질문을 올릴 수 있습니다.');
+            showCustomAlert('권한 제한', '조장(발표자)만 질문을 올릴 수 있습니다.');
             return;
         }
 
         var unit = document.getElementById('qUnit').value.trim();
         var q1 = document.getElementById('qText1').value.trim();
-        var q2 = document.getElementById('qText2').value.trim();
 
-        if (hasBlockedWord(unit) || hasBlockedWord(q1) || hasBlockedWord(q2)) {
+        if (!unit || !q1) {
+            showCustomAlert('확인', '단원과 질문을 입력해 주세요.');
+            return;
+        }
+
+        if (hasBlockedWord(unit) || hasBlockedWord(q1)) {
             showCustomAlert('입력 제한', '욕설, 비속어, 정치적·성적 표현은 등록할 수 없습니다.');
             return;
         }
@@ -774,11 +820,10 @@
             student: currentStudent,
             date: activeStudentDate,
             unit: unit,
-            questions: [q1, q2]
+            questions: [q1]
         }).then(function () {
             showCustomAlert('등록 완료', '질문이 저장되었습니다.');
             document.getElementById('qText1').value = '';
-            document.getElementById('qText2').value = '';
         }).catch(function (err) {
             showCustomAlert('등록 실패', err.message);
         });
@@ -927,11 +972,15 @@
             date: dateStr
         }).then(function (data) {
             adminStudents = data.students || [];
+            adminCurrentGroups = data.currentGroups || [];
+            adminRepPresenters = data.repPresenters || [];
+
             var pill = document.getElementById('admCountPill');
             pill.textContent = '학생 ' + adminStudents.length + '명';
             pill.classList.remove('hidden');
 
-            renderAdminGroups(data.currentGroups || [], adminStudents);
+            updateRepPickCountOptions(adminCurrentGroups);
+            renderAdminGroups(adminCurrentGroups, adminStudents, adminRepPresenters);
             populateAdminStudentSelects(adminStudents);
 
             if (adminStudents.length > 0) {
@@ -987,20 +1036,49 @@
         });
     }
 
-    function renderAdminGroups(groups, students) {
+    function updateRepPickCountOptions(groups) {
+        var sel = document.getElementById('repPickCount');
+        var btn = document.getElementById('btnPickRep');
+        if (!sel || !btn) return;
+
+        var leaders = (groups || []).filter(function (g) { return isLeaderRole(g.role); });
+        var maxCount = leaders.length > 0 ? leaders.length : (groups && groups.length > 0 ? groups.length : 1);
+        var prevVal = Number(sel.value) || 1;
+
+        var opts = [];
+        for (var i = 1; i <= maxCount; i++) {
+            opts.push('<option value="' + i + '">' + i + '명</option>');
+        }
+        sel.innerHTML = opts.join('');
+        sel.value = String(Math.min(prevVal, maxCount));
+
+        var hasGroups = !!(groups && groups.length > 0);
+        sel.disabled = !hasGroups;
+        btn.disabled = !hasGroups;
+    }
+
+    function renderAdminGroups(groups, students, repPresenters) {
         var tbody = document.getElementById('admGroupBody');
         if (groups && groups.length > 0) {
+            renderRepBanner(
+                'admRepBanner',
+                repPresenters,
+                '오늘의 대표 발표자: 추첨 전 ([🎲 대표 발표자 뽑기] 버튼을 눌러 선정하세요)'
+            );
             tbody.innerHTML = groups.map(function (g) {
-                return '<tr>'
+                var isRep = isRepPresenter(repPresenters, g.studentId);
+                return '<tr class="' + (isRep ? 'rep-row' : '') + '">'
                     + '<td><strong>' + escapeHtml(g.group) + '조</strong></td>'
                     + '<td>' + escapeHtml(g.studentId) + '</td>'
-                    + '<td>' + escapeHtml(g.name) + '</td>'
-                    + '<td>' + escapeHtml(formatRoleDisplay(g.role)) + '</td>'
+                    + '<td>' + escapeHtml(g.name) + (isRep ? ' <span class="rep-badge">👑 대표 발표자</span>' : '') + '</td>'
+                    + '<td>' + formatRoleHtml(g.role) + '</td>'
                     + '<td style="text-align:left;">' + escapeHtml(g.assignedQuestion || '-') + '</td>'
                     + '</tr>';
             }).join('');
             return;
         }
+
+        renderRepBanner('admRepBanner', [], '오늘의 대표 발표자: 조 편성 후 추첨할 수 있습니다.');
 
         if (students && students.length > 0) {
             tbody.innerHTML = students.map(function (s) {
@@ -1030,10 +1108,77 @@
             date: dateStr,
             mode: mode
         }).then(function (data) {
-            renderAdminGroups(data.currentGroups || [], adminStudents);
+            adminCurrentGroups = data.currentGroups || [];
+            adminRepPresenters = data.repPresenters || [];
+            updateRepPickCountOptions(adminCurrentGroups);
+            renderAdminGroups(adminCurrentGroups, adminStudents, adminRepPresenters);
             showCustomAlert('완료', dateStr + ' 조 편성이 저장되었습니다.');
         }).catch(function (err) {
             showCustomAlert('오류', err.message);
+        });
+    }
+
+    function pickRepPresenter() {
+        var year = document.getElementById('admYear').value.trim();
+        var className = document.getElementById('admClass').value.trim();
+        var dateStr = document.getElementById('admDate').value || getLocalTodayStr();
+        var count = Number(document.getElementById('repPickCount').value) || 1;
+
+        if (!year || !className) {
+            showCustomAlert('확인', '학년도와 반을 먼저 입력하고 불러와 주세요.');
+            return;
+        }
+        if (!adminCurrentGroups || adminCurrentGroups.length === 0) {
+            showCustomAlert('확인', '먼저 해당 날짜의 조 편성을 진행해 주세요.');
+            return;
+        }
+
+        var btn = document.getElementById('btnPickRep');
+        var bannerEl = document.getElementById('admRepBanner');
+        var candidates = adminCurrentGroups.filter(function (g) { return isLeaderRole(g.role); });
+        if (candidates.length === 0) candidates = adminCurrentGroups.slice();
+
+        btn.disabled = true;
+        btn.textContent = '🎲 추첨 중...';
+
+        var rollTimer = null;
+        if (bannerEl && candidates.length > 0) {
+            bannerEl.className = 'rep-presenter-banner';
+            rollTimer = setInterval(function () {
+                var sample = candidates[Math.floor(Math.random() * candidates.length)];
+                bannerEl.innerHTML = '<span class="rep-banner-title">🎲 랜덤 뽑기 진행 중...</span>'
+                    + '<div class="rep-chip-list"><span class="rep-chip">'
+                    + escapeHtml(sample.group) + '조 · ' + escapeHtml(sample.studentId) + ' ' + escapeHtml(sample.name)
+                    + '</span></div>';
+            }, 90);
+        }
+
+        var minDelay = new Promise(function (resolve) { setTimeout(resolve, 700); });
+        var apiReq = callApi({
+            action: 'adminPickRepPresenter',
+            year: year,
+            className: className,
+            date: dateStr,
+            count: count
+        });
+
+        Promise.all([apiReq, minDelay]).then(function (results) {
+            if (rollTimer) clearInterval(rollTimer);
+            var data = results[0];
+            adminRepPresenters = data.repPresenters || [];
+            renderAdminGroups(adminCurrentGroups, adminStudents, adminRepPresenters);
+
+            var summary = adminRepPresenters.map(function (r) {
+                return '[' + r.group + '조] ' + r.studentId + ' ' + r.name;
+            }).join(', ');
+            showCustomAlert('대표 발표자 선정 완료', '오늘의 대표 발표자:\n' + summary);
+        }).catch(function (err) {
+            if (rollTimer) clearInterval(rollTimer);
+            renderAdminGroups(adminCurrentGroups, adminStudents, adminRepPresenters);
+            showCustomAlert('추첨 실패', err.message);
+        }).then(function () {
+            btn.disabled = !(adminCurrentGroups && adminCurrentGroups.length > 0);
+            btn.textContent = '🎲 대표 발표자 뽑기';
         });
     }
 
@@ -1168,6 +1313,7 @@
         document.getElementById('btnLogout').addEventListener('click', function () {
             currentStudent = null;
             classGroups = [];
+            classRepPresenters = [];
             myPeerEvals = {};
             document.getElementById('studentSection').classList.add('hidden');
             document.getElementById('studentSideNav').classList.add('hidden');
@@ -1252,8 +1398,10 @@
                 loadAdminClassData();
             }
         });
+        document.getElementById('btnPickRep').addEventListener('click', pickRepPresenter);
         document.getElementById('btnRotateRoles').addEventListener('click', function () { assignGroups('rotate'); });
         document.getElementById('btnShuffleGroups').addEventListener('click', function () { assignGroups('shuffle'); });
+        updateRepPickCountOptions([]);
 
         // 관찰 기록 학생 조회 & 다중 작성/삭제
         document.getElementById('obsStudentSelect').addEventListener('change', function (e) {
