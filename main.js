@@ -32,6 +32,7 @@
     var adminAiLimit = { minCount: 0, maxCount: 7, configured: false };
     var yearMap = {};
     var latestBackendConnected = true;
+    var loadingCount = 0;
 
     // =========================================================================
     // 공통 유틸 & 금칙어 필터
@@ -121,9 +122,63 @@
         return patterns.some(function (re) { return re.test(cleaned); });
     }
 
-    function callApi(payload) {
+    function showLoading(message) {
+        loadingCount++;
+        var overlay = document.getElementById('loadingOverlay');
+        var textEl = document.getElementById('loadingMessage');
+        if (textEl) {
+            textEl.textContent = message || '처리 중입니다...';
+        }
+        if (overlay) {
+            overlay.style.display = 'flex';
+        }
+    }
+
+    function hideLoading() {
+        loadingCount = Math.max(0, loadingCount - 1);
+        if (loadingCount === 0) {
+            var overlay = document.getElementById('loadingOverlay');
+            if (overlay) {
+                overlay.style.display = 'none';
+            }
+        }
+    }
+
+    function getDefaultLoadingMessage(payload) {
+        var action = payload && payload.action;
+        if (action === 'register') return '회원가입 및 개인 문서 탭을 생성하는 중입니다...';
+        if (action === 'login') return '로그인 중입니다...';
+        if (action === 'adminLogin') return '관리자 접속을 확인하는 중입니다...';
+        if (action === 'getClassGroups') return '수업 정보를 불러오는 중입니다...';
+        if (action === 'aiChat') return 'AI 도우미가 답변을 작성하는 중입니다...';
+        if (action === 'submitWork') return '활동 내용을 문서에 저장하는 중입니다...';
+        if (action === 'uploadAudio') return '발표 음성을 저장하고 변환하는 중입니다...';
+        if (action === 'submitQuestion') return '질문을 등록하는 중입니다...';
+        if (action === 'submitPeerEval') return '동료 평가를 저장하는 중입니다...';
+        if (action === 'adminGetClassData') return '학생 명단 및 조 편성을 불러오는 중입니다...';
+        if (action === 'adminGetStudentRecords') return '학생 활동 기록을 불러오는 중입니다...';
+        if (action === 'adminGetAiLimit') return 'AI 질문 횟수 설정을 불러오는 중입니다...';
+        if (action === 'adminSaveAiLimit') return 'AI 질문 가능 횟수를 저장하는 중입니다...';
+        if (action === 'adminAssignGroups') {
+            return payload.mode === 'rotate'
+                ? '역할 순환을 적용하는 중입니다...'
+                : '조원 편성을 저장하는 중입니다...';
+        }
+        if (action === 'adminPickRepPresenter') return '오늘의 대표 발표자를 추첨하는 중입니다...';
+        if (action === 'adminSaveObservation') return '관찰 기록을 저장하는 중입니다...';
+        if (action === 'adminDeleteObservation') return '관찰 기록을 삭제하는 중입니다...';
+        if (action === 'adminGenerateSaengibu') return '생활기록부 문구를 생성하는 중입니다...';
+        return '잠시만 기다려 주세요...';
+    }
+
+    function callApi(payload, options) {
         if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.indexOf('http') !== 0) {
             return Promise.reject(new Error('main.js에 GAS 웹 앱 URL을 먼저 입력해 주세요.'));
+        }
+        var useLoading = !(options && options.silent);
+        if (useLoading) {
+            var msg = (options && options.loadingMessage) || getDefaultLoadingMessage(payload);
+            showLoading(msg);
         }
         return fetch(GAS_WEB_APP_URL, {
             method: 'POST',
@@ -135,7 +190,11 @@
             return res.json();
         }).then(function (data) {
             if (!data.success) throw new Error(data.error || '처리 실패');
+            if (useLoading) hideLoading();
             return data;
+        }).catch(function (err) {
+            if (useLoading) hideLoading();
+            throw err;
         });
     }
 
@@ -156,7 +215,7 @@
         document.getElementById('obsDateInput').value = today;
 
         if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.indexOf('http') !== 0) return;
-        callApi({ action: 'getMeta' }).then(function (data) {
+        callApi({ action: 'getMeta' }, { silent: true }).then(function (data) {
             latestBackendConnected = !!data.backendVersion;
             var rawMap = data.yearMap || {};
             yearMap = {};
@@ -639,6 +698,7 @@
         var files = Array.prototype.slice.call(e.target.files || []);
         if (!files.length) return;
 
+        showLoading('이미지를 불러오는 중입니다...');
         var promiseChain = Promise.resolve();
         files.forEach(function (file) {
             if (!file.type || file.type.indexOf('image/') !== 0) return;
@@ -653,6 +713,7 @@
         promiseChain.catch(function (err) {
             showCustomAlert('이미지 오류', err.message);
         }).then(function () {
+            hideLoading();
             e.target.value = '';
         });
     }
@@ -1085,8 +1146,8 @@
             populateAdminStudentSelects(adminStudents);
 
             if (adminStudents.length > 0) {
-                loadStudentDetailsForTab('obs', 0);
-                loadStudentDetailsForTab('saengibu', 0);
+                loadStudentDetailsForTab('obs', 0, true);
+                loadStudentDetailsForTab('saengibu', 0, true);
             } else {
                 document.getElementById('obsStudentRecords').innerHTML = '<div style="color:#64748b; padding:24px 0; text-align:center;">등록된 학생이 없습니다.</div>';
                 document.getElementById('sbStudentRecords').innerHTML = '<div style="color:#64748b; padding:24px 0; text-align:center;">등록된 학생이 없습니다.</div>';
@@ -1107,7 +1168,7 @@
         document.getElementById('sbStudentSelect').innerHTML = opts;
     }
 
-    function loadStudentDetailsForTab(tabType, studentIdx) {
+    function loadStudentDetailsForTab(tabType, studentIdx, isSilent) {
         var st = adminStudents[studentIdx];
         var recordsBox = document.getElementById(tabType === 'obs' ? 'obsStudentRecords' : 'sbStudentRecords');
         var docLink = document.getElementById(tabType === 'obs' ? 'obsDocLink' : 'sbDocLink');
@@ -1123,7 +1184,7 @@
         callApi({
             action: 'adminGetStudentRecords',
             student: st
-        }).then(function (data) {
+        }, { silent: !!isSilent }).then(function (data) {
             recordsBox.innerHTML = renderDateRecordsHTML(data.dateRecords || []);
             if (data.docUrl) {
                 docLink.href = data.docUrl;
@@ -1166,7 +1227,7 @@
         }
     }
 
-    function fetchAiLimitForModal(dateStr) {
+    function fetchAiLimitForModal(dateStr, isSilent) {
         var year = document.getElementById('admYear').value.trim();
         var className = normalizeClassNum(document.getElementById('admClass').value);
         callApi({
@@ -1174,7 +1235,7 @@
             year: year,
             className: className,
             date: dateStr
-        }).then(function (data) {
+        }, { silent: !!isSilent }).then(function (data) {
             if (data && data.aiLimit) {
                 document.getElementById('aiMinCountInput').value = data.aiLimit.minCount;
                 document.getElementById('aiMaxCountInput').value = data.aiLimit.maxCount;
@@ -1362,6 +1423,7 @@
             }, 90);
         }
 
+        showLoading('오늘의 대표 발표자를 추첨하는 중입니다...');
         var minDelay = new Promise(function (resolve) { setTimeout(resolve, 700); });
         var apiReq = callApi({
             action: 'adminPickRepPresenter',
@@ -1369,9 +1431,10 @@
             className: className,
             date: dateStr,
             count: count
-        });
+        }, { silent: true });
 
         Promise.all([apiReq, minDelay]).then(function (results) {
+            hideLoading();
             if (rollTimer) clearInterval(rollTimer);
             var data = results[0];
             adminRepPresenters = data.repPresenters || [];
@@ -1382,6 +1445,7 @@
             }).join(', ');
             showCustomAlert('대표 발표자 선정 완료', '오늘의 대표 발표자:\n' + summary);
         }).catch(function (err) {
+            hideLoading();
             if (rollTimer) clearInterval(rollTimer);
             renderAdminGroups(adminCurrentGroups, adminStudents, adminRepPresenters);
             var msg = String(err.message || '');
@@ -1674,7 +1738,7 @@
             if (document.getElementById('admClass').value.trim()) {
                 loadAdminClassData();
             } else if (e.target.value) {
-                fetchAiLimitForModal(e.target.value);
+                fetchAiLimitForModal(e.target.value, true);
             }
         });
         document.getElementById('btnPickRep').addEventListener('click', pickRepPresenter);
