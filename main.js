@@ -30,6 +30,7 @@
     var adminCurrentGroups = [];
     var adminRepPresenters = [];
     var adminAiLimit = { minCount: 0, maxCount: 7, configured: false };
+    var adminLoadedKey = '';
     var yearMap = {};
     var latestBackendConnected = true;
     var loadingCount = 0;
@@ -63,6 +64,16 @@
         return digits ? String(Number(digits)) : '';
     }
 
+    function isAllClassesVal(val) {
+        return String(val || '').trim() === '전체';
+    }
+
+    function normalizeAdminClassInput(val) {
+        var raw = String(val || '').trim();
+        if (raw === '전체') return '전체';
+        return normalizeClassNum(raw);
+    }
+
     function isLeaderRole(role) {
         var r = String(role || '').trim();
         return r === '발표자' || r === '질문 해결(발표)';
@@ -81,15 +92,18 @@
         return escapeHtml(role);
     }
 
-    function isRepPresenter(repList, studentId) {
+    function isRepPresenter(repList, studentId, className) {
         if (!repList || !repList.length) return false;
         var target = String(studentId || '').trim();
+        var normCls = className ? normalizeClassNum(className) : '';
         return repList.some(function (r) {
-            return String(r.studentId || '').trim() === target;
+            if (String(r.studentId || '').trim() !== target) return false;
+            if (normCls && r.className && normalizeClassNum(r.className) !== normCls) return false;
+            return true;
         });
     }
 
-    function renderRepBanner(bannerId, repList, emptyMsg) {
+    function renderRepBanner(bannerId, repList, emptyMsg, showClassPrefix) {
         var el = document.getElementById(bannerId);
         if (!el) return;
         if (!repList || repList.length === 0) {
@@ -99,7 +113,8 @@
         }
         el.className = 'rep-presenter-banner';
         var chips = repList.map(function (r) {
-            return '<span class="rep-chip">👑 ' + escapeHtml(r.group) + '조 · '
+            var clsPrefix = (showClassPrefix && r.className) ? ('(' + escapeHtml(r.className) + ') ') : '';
+            return '<span class="rep-chip">👑 ' + clsPrefix + escapeHtml(r.group) + '조 · '
                 + escapeHtml(r.studentId) + ' ' + escapeHtml(r.name) + '</span>';
         }).join('');
         el.innerHTML = '<span class="rep-banner-title">🎉 오늘의 대표 발표자 (' + repList.length + '명)</span>'
@@ -159,12 +174,18 @@
         if (action === 'adminGetStudentRecords') return '학생 활동 기록을 불러오는 중입니다...';
         if (action === 'adminGetAiLimit') return 'AI 질문 횟수 설정을 불러오는 중입니다...';
         if (action === 'adminSaveAiLimit') return 'AI 질문 가능 횟수를 저장하는 중입니다...';
+        if (action === 'adminGetDateQuestions') return '선택한 날짜의 질문 목록을 불러오는 중입니다...';
+        if (action === 'adminAssignQuestions') return '각 조로 질문을 배정하는 중입니다...';
         if (action === 'adminAssignGroups') {
             return payload.mode === 'rotate'
                 ? '역할 순환을 적용하는 중입니다...'
                 : '조원 편성을 저장하는 중입니다...';
         }
-        if (action === 'adminPickRepPresenter') return '오늘의 대표 발표자를 추첨하는 중입니다...';
+        if (action === 'adminPickRepPresenter') {
+            return payload.mode === 'manual'
+                ? '선택한 대표 발표자를 저장하는 중입니다...'
+                : '오늘의 대표 발표자를 추첨하는 중입니다...';
+        }
         if (action === 'adminSaveObservation') return '관찰 기록을 저장하는 중입니다...';
         if (action === 'adminDeleteObservation') return '관찰 기록을 삭제하는 중입니다...';
         if (action === 'adminGenerateSaengibu') return '생활기록부 문구를 생성하는 중입니다...';
@@ -255,9 +276,16 @@
             if (norm && cleanList.indexOf(norm) === -1) cleanList.push(norm);
         });
         cleanList.sort(function (a, b) { return Number(a) - Number(b); });
-        document.getElementById('classList').innerHTML = cleanList.map(function (c) {
+
+        var regOpts = cleanList.map(function (c) {
             return '<option value="' + escapeHtml(c) + '"></option>';
         }).join('');
+        document.getElementById('classList').innerHTML = regOpts;
+
+        var admListEl = document.getElementById('admClassList');
+        if (admListEl) {
+            admListEl.innerHTML = '<option value="전체"></option>' + regOpts;
+        }
     }
 
     // =========================================================================
@@ -428,6 +456,19 @@
         document.getElementById('aiPanelTitle').textContent = 'AI 도우미';
         document.getElementById('assignedQuestionBox').textContent =
             currentGroupInfo.assignedQuestion || '배정된 질문 없음';
+
+        var stDocLink = document.getElementById('stDocLink');
+        if (stDocLink) {
+            var docUrl = (currentStudent && currentStudent.docUrl)
+                || (currentStudent && currentStudent.docId ? ('https://docs.google.com/document/d/' + currentStudent.docId + '/edit') : '');
+            if (docUrl) {
+                stDocLink.href = docUrl;
+                stDocLink.classList.remove('hidden');
+            } else {
+                stDocLink.href = '#';
+                stDocLink.classList.add('hidden');
+            }
+        }
     }
 
     function updateQuestionPermissionUI() {
@@ -1114,11 +1155,11 @@
 
     function loadAdminClassData() {
         var year = document.getElementById('admYear').value.trim();
-        var className = normalizeClassNum(document.getElementById('admClass').value);
+        var className = normalizeAdminClassInput(document.getElementById('admClass').value);
         var dateStr = document.getElementById('admDate').value || getLocalTodayStr();
 
         if (!year || !className) {
-            showCustomAlert('확인', '학년도와 반(숫자)을 입력해 주세요.');
+            showCustomAlert('확인', '학년도와 반(전체 또는 숫자)을 입력해 주세요.');
             return Promise.resolve(false);
         }
 
@@ -1131,6 +1172,7 @@
             className: className,
             date: dateStr
         }).then(function (data) {
+            adminLoadedKey = year + '|' + className + '|' + dateStr;
             adminStudents = data.students || [];
             adminCurrentGroups = data.currentGroups || [];
             adminRepPresenters = data.repPresenters || [];
@@ -1161,8 +1203,10 @@
     }
 
     function populateAdminStudentSelects(students) {
+        var isAllMode = isAllClassesVal(document.getElementById('admClass').value);
         var opts = students.map(function (s, idx) {
-            return '<option value="' + idx + '">' + escapeHtml(s.studentId) + ' ' + escapeHtml(s.name) + '</option>';
+            var prefix = (isAllMode && s.className) ? ('[' + escapeHtml(s.className) + '] ') : '';
+            return '<option value="' + idx + '">' + prefix + escapeHtml(s.studentId) + ' ' + escapeHtml(s.name) + '</option>';
         }).join('');
         document.getElementById('obsStudentSelect').innerHTML = opts;
         document.getElementById('sbStudentSelect').innerHTML = opts;
@@ -1217,8 +1261,8 @@
         var infoEl = document.getElementById('aiLimitTargetInfo');
         if (!infoEl) return;
         var year = document.getElementById('admYear').value.trim();
-        var className = normalizeClassNum(document.getElementById('admClass').value);
-        if (year && className) {
+        var className = normalizeAdminClassInput(document.getElementById('admClass').value);
+        if (year && className && !isAllClassesVal(className)) {
             infoEl.textContent = '적용 대상: 학년도 ' + year + ' · 반 ' + className;
         } else if (year) {
             infoEl.textContent = '적용 대상: 학년도 ' + year + ' (전체)';
@@ -1229,11 +1273,11 @@
 
     function fetchAiLimitForModal(dateStr, isSilent) {
         var year = document.getElementById('admYear').value.trim();
-        var className = normalizeClassNum(document.getElementById('admClass').value);
+        var className = normalizeAdminClassInput(document.getElementById('admClass').value);
         callApi({
             action: 'adminGetAiLimit',
             year: year,
-            className: className,
+            className: isAllClassesVal(className) ? '' : className,
             date: dateStr
         }, { silent: !!isSilent }).then(function (data) {
             if (data && data.aiLimit) {
@@ -1261,7 +1305,8 @@
     function handleSaveAiLimit() {
         var dateStr = document.getElementById('aiLimitDateInput').value || document.getElementById('admDate').value || getLocalTodayStr();
         var year = document.getElementById('admYear').value.trim();
-        var className = normalizeClassNum(document.getElementById('admClass').value);
+        var rawAdmClass = normalizeAdminClassInput(document.getElementById('admClass').value);
+        var className = isAllClassesVal(rawAdmClass) ? '' : rawAdmClass;
         var minRaw = String(document.getElementById('aiMinCountInput').value || '').trim();
         var maxRaw = String(document.getElementById('aiMaxCountInput').value || '').trim();
 
@@ -1337,16 +1382,22 @@
 
     function renderAdminGroups(groups, students, repPresenters) {
         var tbody = document.getElementById('admGroupBody');
+        var isAllMode = isAllClassesVal(document.getElementById('admClass').value);
+
         if (groups && groups.length > 0) {
             renderRepBanner(
                 'admRepBanner',
                 repPresenters,
-                '오늘의 대표 발표자: 추첨 전 ([🎲 대표 발표자 뽑기] 버튼을 눌러 선정하세요)'
+                '오늘의 대표 발표자: 추첨 전 ([🎲 대표 발표자 뽑기] 버튼을 눌러 선정하세요)',
+                isAllMode
             );
             tbody.innerHTML = groups.map(function (g) {
-                var isRep = isRepPresenter(repPresenters, g.studentId);
+                var isRep = isRepPresenter(repPresenters, g.studentId, g.className);
+                var groupLabel = (isAllMode && g.className)
+                    ? ('(' + escapeHtml(g.className) + ') ' + escapeHtml(g.group) + '조')
+                    : (escapeHtml(g.group) + '조');
                 return '<tr class="' + (isRep ? 'rep-row' : '') + '">'
-                    + '<td><strong>' + escapeHtml(g.group) + '조</strong></td>'
+                    + '<td><strong>' + groupLabel + '</strong></td>'
                     + '<td>' + escapeHtml(g.studentId) + '</td>'
                     + '<td>' + escapeHtml(g.name) + (isRep ? ' <span class="rep-badge">👑 대표 발표자</span>' : '') + '</td>'
                     + '<td>' + formatRoleHtml(g.role) + '</td>'
@@ -1356,16 +1407,19 @@
             return;
         }
 
-        renderRepBanner('admRepBanner', [], '오늘의 대표 발표자: 조 편성 후 추첨할 수 있습니다.');
+        renderRepBanner('admRepBanner', [], '오늘의 대표 발표자: 조 편성 후 추첨할 수 있습니다.', isAllMode);
 
         if (students && students.length > 0) {
             tbody.innerHTML = students.map(function (s) {
+                var unassignedLabel = (isAllMode && s.className)
+                    ? ('미배정 (' + escapeHtml(s.className) + ')')
+                    : '미배정';
                 return '<tr>'
-                    + '<td style="color:#64748b;">미배정</td>'
+                    + '<td style="color:#64748b;">' + unassignedLabel + '</td>'
                     + '<td>' + escapeHtml(s.studentId) + '</td>'
                     + '<td>' + escapeHtml(s.name) + '</td>'
                     + '<td style="color:#64748b;">-</td>'
-                    + '<td style="text-align:left; color:#64748b;">[조원 순환] 또는 [역할 순환]을 눌러 편성하세요</td>'
+                    + '<td style="text-align:left; color:#64748b;">' + (isAllMode ? '특정 반을 선택해 조를 편성하세요' : '[조원 순환] 또는 [역할 순환]을 눌러 편성하세요') + '</td>'
                     + '</tr>';
             }).join('');
             return;
@@ -1374,13 +1428,105 @@
         tbody.innerHTML = '<tr><td colspan="5">등록된 학생이 없습니다.</td></tr>';
     }
 
-    function assignGroups(mode) {
+    function openQuestionAssignModal() {
         var year = document.getElementById('admYear').value.trim();
-        var className = normalizeClassNum(document.getElementById('admClass').value);
+        var className = normalizeAdminClassInput(document.getElementById('admClass').value);
         var dateStr = document.getElementById('admDate').value || getLocalTodayStr();
 
         if (!year || !className) {
-            showCustomAlert('확인', '학년도와 반(숫자)을 먼저 입력해 주세요.');
+            showCustomAlert('확인', '상단에서 학년도와 반(예: 1)을 먼저 입력해 주세요.');
+            return;
+        }
+        if (isAllClassesVal(className)) {
+            showCustomAlert('확인', '질문 배정은 특정 반(예: 1)을 선택한 뒤 진행해 주세요.');
+            return;
+        }
+
+        document.getElementById('admClass').value = className;
+        var modal = document.getElementById('questionAssignModal');
+        var metaEl = document.getElementById('qAssignModalMeta');
+        var listEl = document.getElementById('dateQuestionList');
+        metaEl.textContent = '선택 날짜: ' + dateStr + ' · 학년도 ' + year + ' · 반 ' + className;
+        listEl.innerHTML = '<div style="color:#64748b; text-align:center; padding:24px 0;">불러오는 중...</div>';
+        setDisabled('btnConfirmQuestionAssign', true);
+        modal.style.display = 'flex';
+
+        callApi({
+            action: 'adminGetDateQuestions',
+            year: year,
+            className: className,
+            date: dateStr
+        }).then(function (data) {
+            var qs = data.questions || [];
+            if (qs.length === 0) {
+                listEl.innerHTML = '<div style="color:#64748b; text-align:center; padding:24px 0;">선택한 날짜(' + escapeHtml(dateStr) + ')에 올라온 질문이 없습니다.</div>';
+                setDisabled('btnConfirmQuestionAssign', true);
+                return;
+            }
+
+            listEl.innerHTML = qs.map(function (q, idx) {
+                var authorInfo = escapeHtml(q.studentId) + ' ' + escapeHtml(q.name)
+                    + (q.authorGroup ? (' (' + escapeHtml(q.authorGroup) + '조)') : '');
+                var statusBadge = q.assignedGroup
+                    ? '<span class="pill" style="background:#dcfce7; color:#166534; font-size:0.76rem; padding:2px 8px;">' + escapeHtml(q.assignedGroup) + ' 배정됨</span>'
+                    : '<span class="pill" style="font-size:0.76rem; padding:2px 8px;">대기</span>';
+                return '<div class="modal-q-item">'
+                    + '<div class="modal-q-meta">'
+                    + '  <span><strong>#' + (idx + 1) + '</strong> · 작성자: ' + authorInfo + '</span>'
+                    + statusBadge
+                    + '</div>'
+                    + '<div><strong>[' + escapeHtml(q.unit) + ']</strong> ' + escapeHtml(q.text) + '</div>'
+                    + '</div>';
+            }).join('');
+            setDisabled('btnConfirmQuestionAssign', false);
+        }).catch(function (err) {
+            var msg = String(err.message || '');
+            if (msg.indexOf('알 수 없는 요청') !== -1) {
+                listEl.innerHTML = '<div style="color:#dc2626; text-align:center; padding:18px 0;">Google Apps Script에 최신 Code.js를 새 버전으로 배포해 주세요.</div>';
+            } else {
+                listEl.innerHTML = '<div style="color:#dc2626; text-align:center; padding:18px 0;">' + escapeHtml(msg) + '</div>';
+            }
+            setDisabled('btnConfirmQuestionAssign', true);
+        });
+    }
+
+    function handleConfirmQuestionAssign() {
+        var year = document.getElementById('admYear').value.trim();
+        var className = normalizeAdminClassInput(document.getElementById('admClass').value);
+        var dateStr = document.getElementById('admDate').value || getLocalTodayStr();
+
+        if (!year || !className || isAllClassesVal(className)) {
+            showCustomAlert('확인', '질문 배정은 특정 반(예: 1)을 선택한 뒤 진행해 주세요.');
+            return;
+        }
+
+        callApi({
+            action: 'adminAssignQuestions',
+            year: year,
+            className: className,
+            date: dateStr
+        }).then(function (data) {
+            adminCurrentGroups = data.currentGroups || [];
+            adminLoadedKey = year + '|' + className + '|' + dateStr;
+            renderAdminGroups(adminCurrentGroups, adminStudents, adminRepPresenters);
+            document.getElementById('questionAssignModal').style.display = 'none';
+            showCustomAlert('배정 완료', dateStr + ' 질문이 각 조에 배정되었습니다.');
+        }).catch(function (err) {
+            showCustomAlert('배정 실패', err.message);
+        });
+    }
+
+    function assignGroups(mode) {
+        var year = document.getElementById('admYear').value.trim();
+        var className = normalizeAdminClassInput(document.getElementById('admClass').value);
+        var dateStr = document.getElementById('admDate').value || getLocalTodayStr();
+
+        if (!year || !className) {
+            showCustomAlert('확인', '학년도와 반(예: 1)을 먼저 입력해 주세요.');
+            return;
+        }
+        if (isAllClassesVal(className)) {
+            showCustomAlert('확인', '조 편성은 특정 반(예: 1)을 선택한 뒤 진행해 주세요.');
             return;
         }
         document.getElementById('admClass').value = className;
@@ -1392,6 +1538,7 @@
             date: dateStr,
             mode: mode
         }).then(function (data) {
+            adminLoadedKey = year + '|' + className + '|' + dateStr;
             adminCurrentGroups = data.currentGroups || [];
             adminRepPresenters = data.repPresenters || [];
             updateRepPickCountOptions(adminCurrentGroups);
@@ -1400,6 +1547,131 @@
         }).catch(function (err) {
             showCustomAlert('오류', err.message);
         });
+    }
+
+    function switchRepModalMode(mode) {
+        document.querySelectorAll('[data-rep-mode]').forEach(function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-rep-mode') === mode);
+        });
+        document.getElementById('repManualPane').classList.toggle('hidden', mode !== 'manual');
+        document.getElementById('repAutoPane').classList.toggle('hidden', mode !== 'auto');
+    }
+
+    function populateRepManualCandidates(groups, repPresenters) {
+        var listEl = document.getElementById('repManualList');
+        if (!listEl) return;
+
+        var candidates = (groups || []).filter(function (g) { return isLeaderRole(g.role); });
+        if (candidates.length === 0) candidates = (groups || []).slice();
+        candidates.sort(function (a, b) { return Number(a.group) - Number(b.group); });
+
+        listEl.innerHTML = candidates.map(function (c) {
+            var checked = isRepPresenter(repPresenters, c.studentId, c.className) ? 'checked' : '';
+            return '<label class="rep-cand-label">'
+                + '<input type="checkbox" name="repManualCheck" value="' + escapeHtml(c.studentId) + '" ' + checked + ' />'
+                + '<span><strong>' + escapeHtml(c.group) + '조</strong> · '
+                + escapeHtml(c.studentId) + ' ' + escapeHtml(c.name)
+                + ' <span class="pill" style="font-size:0.76rem; padding:2px 8px; margin-left:4px;">' + formatRoleHtml(c.role) + '</span></span>'
+                + '</label>';
+        }).join('');
+    }
+
+    function openRepPickModal() {
+        var year = document.getElementById('admYear').value.trim();
+        var className = normalizeAdminClassInput(document.getElementById('admClass').value);
+        var dateStr = document.getElementById('admDate').value || getLocalTodayStr();
+
+        if (!year || !className) {
+            showCustomAlert('확인', '상단에서 학년도와 반(예: 1)을 입력한 뒤 [불러오기]를 눌러 주세요.');
+            return;
+        }
+        if (isAllClassesVal(className)) {
+            showCustomAlert('확인', '대표 발표자 뽑기는 특정 반(예: 1)을 선택한 뒤 진행해 주세요.');
+            return;
+        }
+        document.getElementById('admClass').value = className;
+
+        function showModalIfReady() {
+            if (!adminCurrentGroups || adminCurrentGroups.length === 0) {
+                showCustomAlert(
+                    '조 편성 필요',
+                    '해당 날짜(' + dateStr + ')에 편성된 조가 없습니다.\n먼저 [조원 순환] 또는 [역할 순환] 버튼을 눌러 조를 편성해 주세요.'
+                );
+                return;
+            }
+            updateRepPickCountOptions(adminCurrentGroups);
+            populateRepManualCandidates(adminCurrentGroups, adminRepPresenters);
+            switchRepModalMode('manual');
+            document.getElementById('repPickModal').style.display = 'flex';
+        }
+
+        var targetKey = year + '|' + className + '|' + dateStr;
+        if (adminLoadedKey !== targetKey || !adminCurrentGroups || adminCurrentGroups.length === 0) {
+            loadAdminClassData().then(function (loaded) {
+                if (!loaded) return;
+                showModalIfReady();
+            });
+            return;
+        }
+
+        showModalIfReady();
+    }
+
+    function handleConfirmManualRep() {
+        var year = document.getElementById('admYear').value.trim();
+        var className = normalizeAdminClassInput(document.getElementById('admClass').value);
+        var dateStr = document.getElementById('admDate').value || getLocalTodayStr();
+
+        var checkedEls = document.querySelectorAll('input[name="repManualCheck"]:checked');
+        var selectedIds = Array.prototype.slice.call(checkedEls).map(function (el) { return el.value; });
+
+        if (selectedIds.length === 0) {
+            showCustomAlert('선택 확인', '대표 발표자로 선정할 발표자를 1명 이상 선택해 주세요.');
+            return;
+        }
+
+        var btn = document.getElementById('btnConfirmManualRep');
+        setDisabled(btn, true);
+
+        callApi({
+            action: 'adminPickRepPresenter',
+            mode: 'manual',
+            selectedIds: selectedIds,
+            year: year,
+            className: className,
+            date: dateStr
+        }).then(function (data) {
+            adminRepPresenters = data.repPresenters || [];
+            renderAdminGroups(adminCurrentGroups, adminStudents, adminRepPresenters);
+            document.getElementById('repPickModal').style.display = 'none';
+
+            var summary = adminRepPresenters.map(function (r) {
+                return '[' + r.group + '조] ' + r.studentId + ' ' + r.name;
+            }).join(', ');
+            showCustomAlert('대표 발표자 선정 완료', '오늘의 대표 발표자:\n' + summary);
+        }).catch(function (err) {
+            var msg = String(err.message || '');
+            if (msg.indexOf('알 수 없는 요청') !== -1) {
+                showCustomAlert(
+                    '백엔드 배포 업데이트 필요',
+                    'Google Apps Script에 최신 Code.js가 아직 새 버전으로 배포되지 않았습니다.\n\n[배포] > [배포 관리] > 연필 아이콘(수정) > 버전: [새 버전] 선택 후 [배포]를 진행해 주세요.'
+                );
+            } else {
+                showCustomAlert('선정 실패', msg);
+            }
+        }).then(function () {
+            setDisabled(btn, false);
+        });
+    }
+
+    function handleConfirmAutoRep() {
+        var year = document.getElementById('admYear').value.trim();
+        var className = normalizeAdminClassInput(document.getElementById('admClass').value);
+        var dateStr = document.getElementById('admDate').value || getLocalTodayStr();
+        var count = Number(document.getElementById('repPickCount').value) || 1;
+
+        document.getElementById('repPickModal').style.display = 'none';
+        executeRepPresenterDraw(year, className, dateStr, count);
     }
 
     function executeRepPresenterDraw(year, className, dateStr, count) {
@@ -1427,6 +1699,7 @@
         var minDelay = new Promise(function (resolve) { setTimeout(resolve, 700); });
         var apiReq = callApi({
             action: 'adminPickRepPresenter',
+            mode: 'auto',
             year: year,
             className: className,
             date: dateStr,
@@ -1461,38 +1734,6 @@
             setDisabled(btn, false);
             if (btn) btn.textContent = '🎲 대표 발표자 뽑기';
         });
-    }
-
-    function pickRepPresenter() {
-        var year = document.getElementById('admYear').value.trim();
-        var className = normalizeClassNum(document.getElementById('admClass').value);
-        var dateStr = document.getElementById('admDate').value || getLocalTodayStr();
-        var count = Number(document.getElementById('repPickCount').value) || 1;
-
-        if (!year || !className) {
-            showCustomAlert('확인', '상단에서 학년도와 반(숫자)을 입력한 뒤 [불러오기]를 눌러 주세요.');
-            return;
-        }
-        document.getElementById('admClass').value = className;
-
-        // 아직 반 데이터를 불러오지 않은 상태에서 바로 버튼을 누른 경우 자동으로 먼저 불러오기
-        if (!adminCurrentGroups || adminCurrentGroups.length === 0) {
-            loadAdminClassData().then(function (loaded) {
-                if (!loaded) return;
-                if (!adminCurrentGroups || adminCurrentGroups.length === 0) {
-                    showCustomAlert(
-                        '조 편성 필요',
-                        '해당 날짜(' + dateStr + ')에 편성된 조가 없습니다.\n먼저 [조원 순환] 또는 [역할 순환] 버튼을 눌러 조를 편성해 주세요.'
-                    );
-                    return;
-                }
-                var updatedCount = Math.min(count, Number(document.getElementById('repPickCount').options.length) || 1);
-                executeRepPresenterDraw(year, className, dateStr, updatedCount);
-            });
-            return;
-        }
-
-        executeRepPresenterDraw(year, className, dateStr, count);
     }
 
     function handleAddObservation() {
@@ -1601,17 +1842,24 @@
             updateClassDatalist(e.target.value.trim());
         });
 
-        // 반 입력란: 숫자만 입력 가능 ('1반' 입력 시 '1'로 자동 정제)
-        ['regClass', 'admClass'].forEach(function (inputId) {
-            var el = document.getElementById(inputId);
-            if (!el) return;
-            el.addEventListener('input', function (e) {
+        // 회원가입 반 입력란: 숫자만 입력 가능
+        var regClassEl = document.getElementById('regClass');
+        if (regClassEl) {
+            regClassEl.addEventListener('input', function (e) {
                 var digits = e.target.value.replace(/[^0-9]/g, '');
                 if (e.target.value !== digits) {
                     e.target.value = digits;
                 }
             });
-        });
+        }
+
+        // 관리자 반 입력란: 포커스 시 전체 선택하여 '전체' 또는 반 번호를 바로 고를 수 있게 처리
+        var admClassEl = document.getElementById('admClass');
+        if (admClassEl) {
+            admClassEl.addEventListener('focus', function () {
+                this.select();
+            });
+        }
 
         document.getElementById('btnRegister').addEventListener('click', handleRegister);
         document.getElementById('btnLogin').addEventListener('click', handleLogin);
@@ -1640,6 +1888,11 @@
             classGroups = [];
             classRepPresenters = [];
             myPeerEvals = {};
+            var stDocLink = document.getElementById('stDocLink');
+            if (stDocLink) {
+                stDocLink.href = '#';
+                stDocLink.classList.add('hidden');
+            }
             document.getElementById('studentSection').classList.add('hidden');
             document.getElementById('studentSideNav').classList.add('hidden');
             document.getElementById('authSection').classList.remove('hidden');
@@ -1741,7 +1994,26 @@
                 fetchAiLimitForModal(e.target.value, true);
             }
         });
-        document.getElementById('btnPickRep').addEventListener('click', pickRepPresenter);
+        document.getElementById('btnOpenQuestionAssign').addEventListener('click', openQuestionAssignModal);
+        document.getElementById('btnConfirmQuestionAssign').addEventListener('click', handleConfirmQuestionAssign);
+        document.getElementById('btnCloseQuestionAssign').addEventListener('click', function () {
+            document.getElementById('questionAssignModal').style.display = 'none';
+        });
+
+        document.getElementById('btnPickRep').addEventListener('click', openRepPickModal);
+        document.querySelectorAll('[data-rep-mode]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                switchRepModalMode(btn.getAttribute('data-rep-mode'));
+            });
+        });
+        document.getElementById('btnConfirmManualRep').addEventListener('click', handleConfirmManualRep);
+        document.getElementById('btnConfirmAutoRep').addEventListener('click', handleConfirmAutoRep);
+        document.querySelectorAll('.btn-close-rep-modal').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.getElementById('repPickModal').style.display = 'none';
+            });
+        });
+
         document.getElementById('btnRotateRoles').addEventListener('click', function () { assignGroups('rotate'); });
         document.getElementById('btnShuffleGroups').addEventListener('click', function () { assignGroups('shuffle'); });
         updateRepPickCountOptions([]);
@@ -1779,6 +2051,8 @@
         // 사용법 & 커스텀 알림 모달
         var helpModal = document.getElementById('helpModal');
         var aiLimitModal = document.getElementById('aiLimitModal');
+        var questionAssignModal = document.getElementById('questionAssignModal');
+        var repPickModal = document.getElementById('repPickModal');
         document.getElementById('btnHelp').addEventListener('click', function () {
             helpModal.style.display = 'flex';
         });
@@ -1788,6 +2062,8 @@
         window.addEventListener('click', function (e) {
             if (e.target === helpModal) helpModal.style.display = 'none';
             if (e.target === aiLimitModal) aiLimitModal.style.display = 'none';
+            if (e.target === questionAssignModal) questionAssignModal.style.display = 'none';
+            if (e.target === repPickModal) repPickModal.style.display = 'none';
         });
         document.getElementById('btnCustomAlertClose').addEventListener('click', function () {
             document.getElementById('customAlertOverlay').style.display = 'none';
