@@ -16,6 +16,7 @@
     var myPeerEvals = {};
     var peerStarDraft = {};
     var activeStudentDate = '';
+    var minAiCount = 0;
     var maxAiCount = 7;
     var aiUsedCount = 0;
     var chatHistory = [];
@@ -28,6 +29,7 @@
     var adminStudents = [];
     var adminCurrentGroups = [];
     var adminRepPresenters = [];
+    var adminAiLimit = { minCount: 0, maxCount: 7, configured: false };
     var yearMap = {};
     var latestBackendConnected = true;
 
@@ -266,6 +268,8 @@
         classRepPresenters = data.repPresenters || [];
         myPeerEvals = data.myPeerEvals || {};
         peerStarDraft = {};
+        if (data.minAiCount !== undefined) minAiCount = Number(data.minAiCount || 0);
+        if (data.maxAiCount !== undefined) maxAiCount = Number(data.maxAiCount);
         aiUsedCount = Number(data.aiUsedCount || 0);
 
         chatHistory = [];
@@ -310,7 +314,8 @@
             if (currentStudent && currentStudent.className) {
                 currentStudent.className = normalizeClassNum(currentStudent.className) || currentStudent.className;
             }
-            maxAiCount = data.maxAiCount || 7;
+            minAiCount = (data.minAiCount !== undefined) ? Number(data.minAiCount) : 0;
+            maxAiCount = (data.maxAiCount !== undefined) ? Number(data.maxAiCount) : 7;
             enterStudentView(data);
         }).catch(function (err) {
             showCustomAlert('로그인 실패', err.message);
@@ -498,8 +503,19 @@
 
     function updateAiCountUI() {
         var remain = Math.max(0, maxAiCount - aiUsedCount);
-        document.getElementById('stAiCountPill').textContent = 'AI ' + aiUsedCount + ' / ' + maxAiCount;
-        document.getElementById('aiRemainBadge').textContent = '남은 질문 ' + remain + '회';
+        var pillText = 'AI ' + aiUsedCount + ' / ' + maxAiCount;
+        var badgeText = '남은 질문 ' + remain + '회';
+
+        if (minAiCount > 0 && minAiCount === maxAiCount) {
+            pillText = 'AI ' + aiUsedCount + ' / ' + maxAiCount + '회';
+            badgeText = '질문 횟수 ' + maxAiCount + '회 · 남은 질문 ' + remain + '회';
+        } else if (minAiCount > 0) {
+            pillText = 'AI ' + aiUsedCount + '회 (' + minAiCount + '~' + maxAiCount + '회)';
+            badgeText = '최소 ' + minAiCount + '회 ~ 최대 ' + maxAiCount + '회 · 남은 질문 ' + remain + '회';
+        }
+
+        document.getElementById('stAiCountPill').textContent = pillText;
+        document.getElementById('aiRemainBadge').textContent = badgeText;
         setDisabled('btnAiSend', remain <= 0);
     }
 
@@ -731,7 +747,10 @@
             return;
         }
         if (aiUsedCount >= maxAiCount) {
-            showCustomAlert('제한', '이 질문에 대한 AI 사용 횟수(7회)를 모두 사용했습니다.');
+            var maxMsg = (minAiCount === maxAiCount)
+                ? ('해당 날짜의 AI 질문 가능 횟수(' + maxAiCount + '회)를 모두 사용했습니다.')
+                : ('해당 날짜의 AI 질문 가능 최대 횟수(' + maxAiCount + '회)를 모두 사용했습니다.');
+            showCustomAlert('제한', maxMsg);
             return;
         }
 
@@ -752,6 +771,8 @@
             chatHistory: chatHistory
         }).then(function (data) {
             aiUsedCount = Number(data.usedCount || (aiUsedCount + 1));
+            if (data.minAiCount !== undefined) minAiCount = Number(data.minAiCount);
+            if (data.maxAiCount !== undefined) maxAiCount = Number(data.maxAiCount);
             chatHistory.push({ role: 'model', parts: [{ text: data.text }] });
             appendChatMessage('ai', data.text);
             updateAiCountUI();
@@ -768,6 +789,14 @@
         var blocks = extractEditorBlocks();
         if (blocks.length === 0) {
             showCustomAlert('확인', '작성한 내용이 없습니다.');
+            return;
+        }
+
+        if (aiUsedCount < minAiCount) {
+            var minWorkMsg = (minAiCount === maxAiCount)
+                ? ('오늘 수업은 AI 도우미에게 ' + minAiCount + '회 질문한 후 문서를 전송할 수 있습니다.\n(현재 ' + aiUsedCount + '회 질문함)')
+                : ('오늘 수업은 AI 도우미에게 최소 ' + minAiCount + '회 이상 질문한 후 문서를 전송할 수 있습니다.\n(현재 ' + aiUsedCount + '회 / 최소 ' + minAiCount + '회 ~ 최대 ' + maxAiCount + '회)');
+            showCustomAlert('AI 질문 횟수 확인', minWorkMsg);
             return;
         }
 
@@ -1044,6 +1073,8 @@
             adminStudents = data.students || [];
             adminCurrentGroups = data.currentGroups || [];
             adminRepPresenters = data.repPresenters || [];
+            adminAiLimit = data.aiLimit || { minCount: 0, maxCount: 7, configured: false };
+            updateAdminAiLimitBtnUI();
 
             var pill = document.getElementById('admCountPill');
             pill.textContent = '학생 ' + adminStudents.length + '명';
@@ -1105,6 +1136,121 @@
             }
         }).catch(function (err) {
             recordsBox.innerHTML = '<div style="color:#dc2626; padding:20px 0; text-align:center;">' + escapeHtml(err.message) + '</div>';
+        });
+    }
+
+    function updateAdminAiLimitBtnUI() {
+        var btn = document.getElementById('btnOpenAiLimit');
+        if (!btn) return;
+        if (adminAiLimit && adminAiLimit.configured) {
+            var rangeStr = (adminAiLimit.minCount === adminAiLimit.maxCount)
+                ? (adminAiLimit.minCount + '회')
+                : (adminAiLimit.minCount + '~' + adminAiLimit.maxCount + '회');
+            btn.textContent = 'AI 질문 횟수 (' + rangeStr + ')';
+        } else {
+            btn.textContent = 'AI 질문 횟수';
+        }
+    }
+
+    function refreshAiLimitModalTargetInfo() {
+        var infoEl = document.getElementById('aiLimitTargetInfo');
+        if (!infoEl) return;
+        var year = document.getElementById('admYear').value.trim();
+        var className = normalizeClassNum(document.getElementById('admClass').value);
+        if (year && className) {
+            infoEl.textContent = '적용 대상: 학년도 ' + year + ' · 반 ' + className;
+        } else if (year) {
+            infoEl.textContent = '적용 대상: 학년도 ' + year + ' (전체)';
+        } else {
+            infoEl.textContent = '적용 대상: 전체';
+        }
+    }
+
+    function fetchAiLimitForModal(dateStr) {
+        var year = document.getElementById('admYear').value.trim();
+        var className = normalizeClassNum(document.getElementById('admClass').value);
+        callApi({
+            action: 'adminGetAiLimit',
+            year: year,
+            className: className,
+            date: dateStr
+        }).then(function (data) {
+            if (data && data.aiLimit) {
+                document.getElementById('aiMinCountInput').value = data.aiLimit.minCount;
+                document.getElementById('aiMaxCountInput').value = data.aiLimit.maxCount;
+                if (dateStr === (document.getElementById('admDate').value || getLocalTodayStr())) {
+                    adminAiLimit = data.aiLimit;
+                    updateAdminAiLimitBtnUI();
+                }
+            }
+        }).catch(function () {});
+    }
+
+    function openAiLimitModal() {
+        var modal = document.getElementById('aiLimitModal');
+        var dateStr = document.getElementById('admDate').value || getLocalTodayStr();
+        document.getElementById('aiLimitDateInput').value = dateStr;
+        document.getElementById('aiMinCountInput').value = adminAiLimit ? adminAiLimit.minCount : 0;
+        document.getElementById('aiMaxCountInput').value = adminAiLimit ? adminAiLimit.maxCount : 7;
+        refreshAiLimitModalTargetInfo();
+        modal.style.display = 'flex';
+        fetchAiLimitForModal(dateStr);
+    }
+
+    function handleSaveAiLimit() {
+        var dateStr = document.getElementById('aiLimitDateInput').value || document.getElementById('admDate').value || getLocalTodayStr();
+        var year = document.getElementById('admYear').value.trim();
+        var className = normalizeClassNum(document.getElementById('admClass').value);
+        var minRaw = String(document.getElementById('aiMinCountInput').value || '').trim();
+        var maxRaw = String(document.getElementById('aiMaxCountInput').value || '').trim();
+
+        if (!/^\d+$/.test(minRaw) || !/^\d+$/.test(maxRaw)) {
+            showCustomAlert('입력 확인', '최소 횟수와 최대 횟수에 0 이상의 숫자(정수)를 입력해 주세요.');
+            return;
+        }
+
+        var minVal = parseInt(minRaw, 10);
+        var maxVal = parseInt(maxRaw, 10);
+
+        if (minVal > maxVal) {
+            showCustomAlert('입력 확인', '최소 횟수는 최대 횟수보다 클 수 없습니다.');
+            return;
+        }
+
+        var btn = document.getElementById('btnSaveAiLimit');
+        setDisabled(btn, true);
+        btn.textContent = '저장 중...';
+
+        callApi({
+            action: 'adminSaveAiLimit',
+            date: dateStr,
+            year: year,
+            className: className,
+            minCount: minVal,
+            maxCount: maxVal
+        }).then(function (data) {
+            if (dateStr === (document.getElementById('admDate').value || getLocalTodayStr())) {
+                adminAiLimit = data.aiLimit || { minCount: minVal, maxCount: maxVal, configured: true };
+                updateAdminAiLimitBtnUI();
+            }
+            document.getElementById('aiLimitModal').style.display = 'none';
+            var desc = (minVal === maxVal)
+                ? (minVal + '회만 질문 가능')
+                : ('최소 ' + minVal + '회 ~ 최대 ' + maxVal + '회 질문 가능');
+            showCustomAlert('설정 완료', '[' + dateStr + '] AI 질문 가능 횟수가 저장되었습니다.\n(' + desc + ')');
+        }).catch(function (err) {
+            var msg = String(err.message || '');
+            if (msg.indexOf('알 수 없는 요청') !== -1) {
+                showCustomAlert(
+                    '백엔드 배포 업데이트 필요',
+                    'Google Apps Script에 최신 Code.js가 아직 새 버전으로 배포되지 않았습니다.\n\n[배포] > [배포 관리] > 연필 아이콘(수정) > 버전: [새 버전] 선택 후 [배포]를 진행해 주세요.'
+                );
+            } else {
+                showCustomAlert('저장 실패', msg);
+            }
+        }).then(function () {
+            setDisabled(btn, false);
+            btn.textContent = '저장';
         });
     }
 
@@ -1507,10 +1653,28 @@
             switchAuthTab('login');
         });
         document.getElementById('btnAdmLoad').addEventListener('click', loadAdminClassData);
+        document.getElementById('btnOpenAiLimit').addEventListener('click', openAiLimitModal);
+        document.getElementById('btnSaveAiLimit').addEventListener('click', handleSaveAiLimit);
+        document.getElementById('btnCloseAiLimit').addEventListener('click', function () {
+            document.getElementById('aiLimitModal').style.display = 'none';
+        });
+        document.getElementById('aiLimitDateInput').addEventListener('change', function (e) {
+            if (e.target.value) fetchAiLimitForModal(e.target.value);
+        });
+        ['aiMinCountInput', 'aiMaxCountInput'].forEach(function (numId) {
+            var numEl = document.getElementById(numId);
+            if (!numEl) return;
+            numEl.addEventListener('input', function (e) {
+                var digits = e.target.value.replace(/[^0-9]/g, '');
+                if (e.target.value !== digits) e.target.value = digits;
+            });
+        });
         document.getElementById('admDate').addEventListener('change', function (e) {
             document.getElementById('obsDateInput').value = e.target.value;
             if (document.getElementById('admClass').value.trim()) {
                 loadAdminClassData();
+            } else if (e.target.value) {
+                fetchAiLimitForModal(e.target.value);
             }
         });
         document.getElementById('btnPickRep').addEventListener('click', pickRepPresenter);
@@ -1550,6 +1714,7 @@
 
         // 사용법 & 커스텀 알림 모달
         var helpModal = document.getElementById('helpModal');
+        var aiLimitModal = document.getElementById('aiLimitModal');
         document.getElementById('btnHelp').addEventListener('click', function () {
             helpModal.style.display = 'flex';
         });
@@ -1558,6 +1723,7 @@
         });
         window.addEventListener('click', function (e) {
             if (e.target === helpModal) helpModal.style.display = 'none';
+            if (e.target === aiLimitModal) aiLimitModal.style.display = 'none';
         });
         document.getElementById('btnCustomAlertClose').addEventListener('click', function () {
             document.getElementById('customAlertOverlay').style.display = 'none';
