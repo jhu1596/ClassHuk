@@ -6,7 +6,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <title>ClassHuk</title>
+    <title>(Huk.T) 조별 세미나 수업</title>
     <style>
         * {
             box-sizing: border-box;
@@ -157,6 +157,7 @@
         input[type="text"],
         input[type="password"],
         input[type="date"],
+        input[type="number"],
         select,
         textarea {
             width: 100%;
@@ -1012,7 +1013,7 @@
 
     <div class="container">
         <div class="header">
-            <h1>ClassHuk</h1>
+            <h1>(Huk.T) 조별 세미나 수업</h1>
         </div>
 
         <!-- 1. 로그인 / 회원가입 / 관리자 -->
@@ -1203,6 +1204,7 @@
                         <input type="text" id="admYear" list="yearList" value="2026" style="width:110px;" />
                         <input type="text" id="admClass" list="classList" inputmode="numeric" pattern="[0-9]*" placeholder="예: 1" style="width:95px;" />
                         <button id="btnAdmLoad" class="btn btn-primary btn-sm">불러오기</button>
+                        <button type="button" id="btnOpenAiLimit" class="btn btn-outline btn-sm">AI 질문 횟수</button>
                         <span id="admCountPill" class="pill hidden">학생 0명</span>
                     </div>
                     <div class="tab-bar" style="margin-bottom:0;">
@@ -1365,6 +1367,36 @@
         </div>
     </div>
 
+    <!-- AI 도우미 질문 가능 횟수 설정 팝업 모달 -->
+    <div id="aiLimitModal" class="modal">
+        <div class="modal-content" style="width:min(400px, 100%);">
+            <h3>AI 질문 가능 횟수 설정</h3>
+            <div class="form-group">
+                <label for="aiLimitDateInput">적용 날짜</label>
+                <input type="date" id="aiLimitDateInput" />
+            </div>
+            <div id="aiLimitTargetInfo" style="font-size:0.85em; color:#4b3bbd; font-weight:700; margin-bottom:12px;"></div>
+            <div class="row-2">
+                <div class="form-group">
+                    <label for="aiMinCountInput">최소 횟수</label>
+                    <input type="number" id="aiMinCountInput" min="0" max="50" step="1" inputmode="numeric" value="0" />
+                </div>
+                <div class="form-group">
+                    <label for="aiMaxCountInput">최대 횟수</label>
+                    <input type="number" id="aiMaxCountInput" min="0" max="50" step="1" inputmode="numeric" value="7" />
+                </div>
+            </div>
+            <div class="help-step-box" style="margin-top:4px; font-size:0.86em;">
+                예: <strong>3 ~ 5</strong> 입력 시 최소 3회~최대 5회 질문 가능<br />
+                <strong>3 ~ 3</strong> 입력 시 3회만 질문 가능
+            </div>
+            <div style="display:flex; gap:8px; margin-top:14px;">
+                <button type="button" id="btnSaveAiLimit" class="btn btn-primary" style="flex:1;">저장</button>
+                <button type="button" id="btnCloseAiLimit" class="btn btn-outline" style="flex:1;">닫기</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 커스텀 알림 모달 -->
     <div id="customAlertOverlay" class="custom-alert-overlay">
         <div class="custom-alert-box">
@@ -1376,6 +1408,6 @@
         </div>
     </div>
 
-    <script src="./main.js?v=20261201_2"></script>
+    <script src="./main.js?v=20261202_1"></script>
 </body>
 </html>
