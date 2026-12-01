@@ -945,6 +945,63 @@
             background: #ffffff;
         }
 
+        /* 질문 배정 모달 & 대표 발표자 수동 선택 리스트 */
+        .modal-q-list,
+        .rep-manual-list {
+            max-height: 320px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin: 10px 0 4px;
+        }
+
+        .modal-q-item {
+            background: #f8fafc;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .modal-q-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 0.8rem;
+            color: #64748b;
+            margin-bottom: 4px;
+        }
+
+        .rep-cand-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #f8fafc;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 10px 12px;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background 0.15s ease;
+            font-size: 0.92rem;
+        }
+
+        .rep-cand-label:hover {
+            border-color: #667eea;
+            background: #f5f7ff;
+        }
+
+        .rep-cand-label input[type="checkbox"] {
+            width: 17px;
+            height: 17px;
+            accent-color: #667eea;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
         /* 전체 화면 블러 로딩 오버레이 */
         .loading-overlay {
             position: fixed;
@@ -1175,7 +1232,10 @@
             <div id="stWorkTab" class="card">
                 <h2>
                     <span>수업 활동</span>
-                    <input type="date" id="stWorkDate" class="date-inline st-date-sync" />
+                    <span style="display:flex; gap:8px; align-items:center;">
+                        <input type="date" id="stWorkDate" class="date-inline st-date-sync" />
+                        <a id="stDocLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm hidden" style="text-decoration:none;">문서 열기</a>
+                    </span>
                 </h2>
                 <div class="workspace-stack">
                     <!-- 상단: 역할별 AI -->
@@ -1255,10 +1315,12 @@
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                         <input type="date" id="admDate" class="date-inline" title="회차 날짜" />
                         <input type="text" id="admYear" list="yearList" value="2026" style="width:110px;" />
-                        <input type="text" id="admClass" list="classList" inputmode="numeric" pattern="[0-9]*" placeholder="예: 1" style="width:95px;" />
+                        <input type="text" id="admClass" list="admClassList" placeholder="전체 또는 1" style="width:110px;" />
+                        <datalist id="admClassList">
+                            <option value="전체"></option>
+                        </datalist>
                         <button id="btnAdmLoad" class="btn btn-primary btn-sm">불러오기</button>
                         <button type="button" id="btnOpenAiLimit" class="btn btn-outline btn-sm">AI 질문 횟수</button>
-                        <span id="admCountPill" class="pill hidden">학생 0명</span>
                     </div>
                     <div class="tab-bar" style="margin-bottom:0;">
                         <button class="btn btn-outline btn-sm active" data-adm-tab="group">조 편성</button>
@@ -1272,12 +1334,13 @@
             <!-- 조 편성 -->
             <div id="admGroupTab" class="card">
                 <h2>
-                    <span>조 편성</span>
+                    <span style="display:inline-flex; align-items:center; gap:10px;">
+                        <span>조 편성</span>
+                        <span id="admCountPill" class="pill hidden" style="font-size:0.84rem;">학생 0명</span>
+                    </span>
                     <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                        <select id="repPickCount" title="대표 발표자 선발 인원">
-                            <option value="1" selected>1명</option>
-                        </select>
-                        <button id="btnPickRep" class="btn btn-outline btn-sm">🎲 대표 발표자 뽑기</button>
+                        <button type="button" id="btnOpenQuestionAssign" class="btn btn-outline btn-sm">질문 배정</button>
+                        <button type="button" id="btnPickRep" class="btn btn-outline btn-sm">🎲 대표 발표자 뽑기</button>
                         <button id="btnRotateRoles" class="btn btn-outline btn-sm">역할 순환</button>
                         <button id="btnShuffleGroups" class="btn btn-primary btn-sm">조원 순환</button>
                     </span>
@@ -1450,6 +1513,61 @@
         </div>
     </div>
 
+    <!-- 질문 배정 팝업 모달 -->
+    <div id="questionAssignModal" class="modal">
+        <div class="modal-content" style="width:min(540px, 100%);">
+            <h3>질문 배정</h3>
+            <div id="qAssignModalMeta" style="font-size:0.86rem; color:#4b3bbd; font-weight:700; margin-bottom:8px;"></div>
+            <div id="dateQuestionList" class="modal-q-list">
+                <div style="color:#64748b; text-align:center; padding:24px 0;">질문 목록을 불러오는 중...</div>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:14px;">
+                <button type="button" id="btnConfirmQuestionAssign" class="btn btn-primary" style="flex:1;">질문 배정</button>
+                <button type="button" id="btnCloseQuestionAssign" class="btn btn-outline" style="flex:1;">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 대표 발표자 뽑기 팝업 모달 (수동 뽑기 / 자동 뽑기) -->
+    <div id="repPickModal" class="modal">
+        <div class="modal-content" style="width:min(460px, 100%);">
+            <h3>대표 발표자 뽑기</h3>
+            <div class="tab-bar" style="margin-bottom:14px;">
+                <button type="button" class="btn btn-outline btn-sm active" data-rep-mode="manual" style="flex:1;">수동 뽑기</button>
+                <button type="button" class="btn btn-outline btn-sm" data-rep-mode="auto" style="flex:1;">자동 뽑기</button>
+            </div>
+
+            <!-- 수동 뽑기 탭 -->
+            <div id="repManualPane">
+                <div style="font-size:0.86rem; color:#475569; margin-bottom:8px;">
+                    각 조별 발표자 중에서 대표 발표자를 원하는 인원만큼 선택하세요.
+                </div>
+                <div id="repManualList" class="rep-manual-list"></div>
+                <div style="display:flex; gap:8px; margin-top:14px;">
+                    <button type="button" id="btnConfirmManualRep" class="btn btn-primary" style="flex:1;">선정 완료</button>
+                    <button type="button" class="btn btn-outline btn-close-rep-modal" style="flex:1;">닫기</button>
+                </div>
+            </div>
+
+            <!-- 자동 뽑기 탭 -->
+            <div id="repAutoPane" class="hidden">
+                <div style="font-size:0.86rem; color:#475569; margin-bottom:10px;">
+                    지정한 인원수에 맞게 각 조별 발표자 중에서 자동으로 랜덤 배정합니다.
+                </div>
+                <div class="form-group">
+                    <label for="repPickCount">자동 뽑기 인원 선택</label>
+                    <select id="repPickCount" title="대표 발표자 선발 인원">
+                        <option value="1" selected>1명</option>
+                    </select>
+                </div>
+                <div style="display:flex; gap:8px; margin-top:14px;">
+                    <button type="button" id="btnConfirmAutoRep" class="btn btn-primary" style="flex:1;">자동 뽑기</button>
+                    <button type="button" class="btn btn-outline btn-close-rep-modal" style="flex:1;">닫기</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- 전체 화면 로딩 오버레이 -->
     <div id="loadingOverlay" class="loading-overlay" role="status" aria-live="polite">
         <div class="loading-box">
@@ -1469,6 +1587,6 @@
         </div>
     </div>
 
-    <script src="./main.js?v=20261202_2"></script>
+    <script src="./main.js?v=20261202_4"></script>
 </body>
 </html>
